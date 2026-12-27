@@ -43,10 +43,20 @@ class PlanOverviewRoomTest {
         f.cases.saveException(PlanException(series,day,true),token) {}
         f.stats { it.todayScheduledCount==1 };f.awaitCalendar { it.days.getValue(day).singleOrNull()?.plan?.id==cutoff }
         f.cases.setCompleted(series,true,token) {};f.stats { it.statistics?.completedCount==3 }
-        f.main { f.calendar.showCompleted(true,token) }
-        f.awaitCalendar { it.includeCompleted && !it.isLoading && it.days.getValue(day).size==2 }
-        assertEquals(1,f.calendar.uiState.value.days.values.flatten().count { it.occurrence!!.time is PlanOccurrenceTime.Completion })
+        val completed=f.awaitCalendar { state ->
+            state.days.values.flatten().any { it.plan.id==series && it.plan.isCompleted }
+        }
+        assertEquals(cutoff,completed.days.getValue(day).single().plan.id)
+        val tomorrow=day.plusDays(1)
+        val row=completed.days.getValue(tomorrow).single()
+        assertEquals(series,row.plan.id)
+        assertTrue(row.plan.isCompleted)
+        assertEquals(PlanOccurrenceTime.AllDay(tomorrow,tomorrow),row.occurrence!!.time)
         assertEquals(1,f.statistics.uiState.value.todayScheduledCount)
+        f.cases.setCompleted(series,false,token) {}
+        val restored=f.awaitCalendar { it.days.getValue(tomorrow).singleOrNull()?.plan?.isCompleted==false }
+        assertEquals(row.occurrence,restored.days.getValue(tomorrow).single().occurrence)
+        assertEquals(cutoff,restored.days.getValue(day).single().plan.id)
         assertEquals(listOf(PlanException(series,day,true)),f.repo.getExceptions(series))
         assertEquals(setOf(goal,series,cutoff),f.db.plans().allEntities().map { it.id }.toSet())
     }

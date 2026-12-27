@@ -29,11 +29,13 @@ object PlanOccurrences {
         maxCandidates: Int = 10_000,
     ): List<PlanOccurrence> = inWindow(plan, window, exceptions, includeCompleted, PlanExpansionBudget(maxCandidates))
 
-    internal fun inWindow(plan: Plan, window: PlanWindow, exceptions: List<PlanException>, includeCompleted: Boolean, budget: PlanExpansionBudget): List<PlanOccurrence> {
+    internal fun inWindow(plan: Plan, window: PlanWindow, exceptions: List<PlanException>, includeCompleted: Boolean,
+        budget: PlanExpansionBudget, expandCompletedSeries: Boolean = false): List<PlanOccurrence> {
         requireReadablePlan(plan)
         if (!plan.isScheduled || (plan.isCompleted && !includeCompleted)) return emptyList()
         val zone = ZoneId.of(plan.timeZone)
-        if (plan.isCompleted && plan.isRepeating) {
+        // The calendar keeps scheduled slots. List and statistics queries use one completion marker.
+        if (plan.isCompleted && plan.isRepeating && !expandCompletedSeries) {
             val completed = plan.completedAt ?: return emptyList()
             budget.consume()
             return if (completed >= window.startInclusive && completed < window.endExclusive)

@@ -72,7 +72,8 @@ class PlanOverviewViewModelTest {
         assertTrue(c.uiState.value.days.getValue(day).isEmpty());assertEquals(0,s.uiState.value.todayScheduledCount)
         f.cases.setCompleted(1,true,f.token) {};advanceUntilIdle()
         c.showCompleted(true,f.token);advanceUntilIdle()
-        assertEquals(1,c.uiState.value.days.values.flatten().size)
+        assertTrue(c.uiState.value.days.getValue(day).isEmpty())
+        assertTrue(c.uiState.value.days.getValue(day.plusDays(1)).single().plan.isCompleted)
         assertEquals(1,s.uiState.value.statistics!!.completedCount);assertEquals(1,s.uiState.value.statistics!!.todayCompletedCount)
         assertEquals(0,s.uiState.value.todayScheduledCount)
     }

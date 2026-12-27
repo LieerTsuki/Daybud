@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.lifemanager.domain.plan.*
+import com.example.lifemanager.domain.model.ScheduleRepeatRule
 import com.example.lifemanager.domain.model.TodoPriority
 import com.example.lifemanager.ui.theme.LifeManagerTheme
 import java.time.Instant
@@ -47,7 +49,7 @@ class PlanCalendarTitlesComposeTest {
     private fun show(plans:List<Plan>,largeText:Boolean=false,onDate:(LocalDate)->Unit={},onOpenDay:(LocalDate)->Unit={}) {
         val selected=day.plusDays(1)
         val state=PlanCalendarState(selectedDate=selected,displayZone=zone,isAvailable=true,isLoading=false,
-            days=PlanCalendarQuery.select(plans,selected,PlanCalendarMode.MONTH,zone))
+            days=PlanCalendarQuery.select(plans,selected,PlanCalendarMode.MONTH,zone,includeCompleted=true))
         compose.setContent {
             val density=LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density,if(largeText) 2f else 1f)) {
@@ -75,6 +77,18 @@ class PlanCalendarTitlesComposeTest {
         compose.onNodeWithContentDescription("$day，1 条日历记录").performClick()
         compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
         assertEquals(day,selected)
+    }
+
+    @Test fun `completed repeating title stays gray on the scheduled date when checked another day`() {
+        val series=plan(1,"每天阅读",null).copy(priority=TodoPriority.HIGH,timeMode=PlanTimeMode.ALL_DAY,
+            allDayStartDate=day.minusDays(1),allDayEndDate=day.minusDays(1),repeatRule=ScheduleRepeatRule.DAILY,
+            isCompleted=true,completedAt=day.plusDays(1).atStartOfDay(zone).toInstant())
+        show(listOf(series))
+        revealDate(1)
+        val results=mutableListOf<TextLayoutResult>()
+        compose.onNode(inDate("每天阅读",1),useUnmergedTree=true).assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        assertEquals(Color(0xFF424242),results.single().layoutInput.style.color)
     }
 
     @Test fun `busy month date shows four names and remaining item count`() {

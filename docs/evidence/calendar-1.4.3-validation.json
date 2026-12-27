@@ -1,0 +1,312 @@
+{
+  "version": "1.4.3",
+  "versionCode": 19,
+  "date": "2026-12-28",
+  "jvm": {
+    "tests": 1282,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": 121
+  },
+  "lint": {
+    "debug": {
+      "errors": 0,
+      "warnings": 23
+    },
+    "release": {
+      "errors": 0,
+      "warnings": 23
+    }
+  },
+  "builds": [
+    "Debug",
+    "Release",
+    "DebugAndroidTest"
+  ],
+  "structureTests": 24,
+  "signingToolTests": 17,
+  "structureCheck": "passed",
+  "signing": {
+    "name": "rizhiya-1.4.3.apk",
+    "bytes": 12706144,
+    "sha256": "dd44607773201dd9bb91c5b044fae5dcc1fd9b4a84601fe2db9086a4566f4e19",
+    "versionName": "1.4.3",
+    "versionCode": 19,
+    "debuggable": false,
+    "zipalign16KiB": true,
+    "legacyCertificateSha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+    "certificateSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+    "rotationMinSdk": 28,
+    "lineage": {
+      "status": "verified",
+      "mode": "lineage",
+      "evidence": {
+        "certificates": [
+          {
+            "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+            "installedData": true,
+            "sharedUid": true,
+            "permission": true,
+            "rollback": false,
+            "auth": true
+          },
+          {
+            "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "installedData": true,
+            "sharedUid": true,
+            "permission": true,
+            "rollback": false,
+            "auth": true
+          }
+        ]
+      }
+    },
+    "verification": {
+      "status": "verified",
+      "mode": "apk",
+      "evidence": {
+        "rotationMinSdk": 28,
+        "embeddedLineage": {
+          "certificates": [
+            {
+              "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+              "installedData": true,
+              "sharedUid": true,
+              "permission": true,
+              "rollback": false,
+              "auth": true
+            },
+            {
+              "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+              "installedData": true,
+              "sharedUid": true,
+              "permission": true,
+              "rollback": false,
+              "auth": true
+            }
+          ]
+        },
+        "platforms": [
+          {
+            "sdk": 26,
+            "verified": true,
+            "effectiveSignerSha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+            "v1": false,
+            "v2": true,
+            "v3": false,
+            "v31": false,
+            "warnings": [],
+            "lineage": null
+          },
+          {
+            "sdk": 27,
+            "verified": true,
+            "effectiveSignerSha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+            "v1": false,
+            "v2": true,
+            "v3": false,
+            "v31": false,
+            "warnings": [],
+            "lineage": null
+          },
+          {
+            "sdk": 28,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          },
+          {
+            "sdk": 32,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          },
+          {
+            "sdk": 33,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          },
+          {
+            "sdk": 35,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "upgrade": {
+    "api": 35,
+    "method": "adb install -r, no uninstall or data clearing",
+    "from": {
+      "version": "1.4.2",
+      "code": 18,
+      "uid": 10148,
+      "apkSha256": "713ffe9aa877e6acf4f9223e042926919ac5b390a431782f03dd21b60ec3438a"
+    },
+    "to": {
+      "version": "1.4.3",
+      "code": 19,
+      "uid": 10148,
+      "apkSha256": "dd44607773201dd9bb91c5b044fae5dcc1fd9b4a84601fe2db9086a4566f4e19"
+    },
+    "userVersion": 8,
+    "schemaSha256": "6ed41d81a09e390d540f985bf0f363d045fcf3c83eddf18a39f807cc1c7c6433",
+    "allTableSchemasTypedRowsIncludingRoomIdentityAndSequencesEqual": true,
+    "tableRowCounts": {
+      "android_metadata": 1,
+      "app_maintenance": 1,
+      "app_settings": 1,
+      "diary_draft_media": 0,
+      "diary_drafts": 0,
+      "diary_entries": 1,
+      "diary_entry_media": 0,
+      "diary_media": 0,
+      "diary_review_sources": 0,
+      "diary_reviews": 0,
+      "habit_records": 0,
+      "habit_trees": 0,
+      "habit_waterings": 0,
+      "habits": 1,
+      "plan_exceptions": 1,
+      "plan_legacy_refs": 0,
+      "plan_reminder_state": 0,
+      "plan_tag_cross_ref": 1,
+      "plans": 3,
+      "room_master_table": 1,
+      "sqlite_sequence": 5,
+      "subscription_payments": 0,
+      "subscription_reminders": 0,
+      "subscriptions": 1,
+      "tags": 1
+    }
+  },
+  "limits": "Synthetic data only. No physical device, full instrumentation suite, media attachment or OEM coverage.",
+  "sourceCommitRecordedIn": "calendar-1.4.3-publication.json",
+  "signedApkCalendarLabelsRGB": {
+    "completed-month": {
+      "2026-12-08": "E0E0E0",
+      "2026-12-10": "E0E0E0",
+      "2026-12-14": "E0E0E0",
+      "2026-12-16": "E0E0E0"
+    },
+    "dark-month": {
+      "2026-12-08": "424242",
+      "2026-12-10": "424242",
+      "2026-12-14": "424242",
+      "2026-12-16": "424242"
+    },
+    "undone-dark": {
+      "2026-12-08": "74432F",
+      "2026-12-10": "74432F",
+      "2026-12-14": "74432F",
+      "2026-12-16": "74432F"
+    },
+    "undone-light": {
+      "2026-12-08": "FFB69F",
+      "2026-12-10": "FFB69F",
+      "2026-12-14": "FFB69F",
+      "2026-12-16": "FFB69F"
+    }
+  },
+  "uiScenario": "API 35, checked and unchecked the same synthetic plan via the quadrant UI. Every two days Dec 8-16 with Dec 12 cancelled. Matched date labels and sampled background colors from screenshots in both themes."
+}

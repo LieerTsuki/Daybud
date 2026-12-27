@@ -20,9 +20,11 @@ object PlanCalendarQuery {
             // Saved dates are civil dates, not midnight Instants in the display zone.
             val dateOnly=plan.timeMode==PlanTimeMode.ALL_DAY ||
                 (plan.timeMode==PlanTimeMode.DEADLINE && plan.dueAt==null)
-            val comparisonZone=if(dateOnly && !(plan.isCompleted && plan.isRepeating)) ZoneId.of(plan.timeZone) else displayZone
+            val comparisonZone=if(dateOnly) ZoneId.of(plan.timeZone) else displayZone
             val window=PlanWindow(first.atStartOfDay(comparisonZone).toInstant(),last.plusDays(1).atStartOfDay(comparisonZone).toInstant())
-            for (occurrence in PlanOccurrences.inWindow(plan,window,exceptions[plan.id].orEmpty(),includeCompleted,budget)) {
+            val occurrences=PlanOccurrences.inWindow(plan,window,exceptions[plan.id].orEmpty(),includeCompleted,budget,
+                expandCompletedSeries=true)
+            for (occurrence in occurrences) {
                 val (start,end)=when(val time=occurrence.time) {
                     is PlanOccurrenceTime.DeadlineDate -> time.date to time.date
                     is PlanOccurrenceTime.AllDay -> time.first to time.lastInclusive

@@ -54,12 +54,29 @@ class PlanCalendarQueryTest {
         val result=query(listOf(value),PlanCalendarMode.WEEK,exceptions=mapOf(1L to listOf(PlanException(1,day,true))))
         assertTrue(result.getValue(day).isEmpty());assertEquals(listOf(1L),result.getValue(day.plusDays(1)).map { it.plan.id })
     }
-    @Test fun `completed series has one completion marker not expanded history`() {
-        val value=p().copy(timeMode=PlanTimeMode.ALL_DAY,allDayStartDate=day.minusDays(10),allDayEndDate=day.minusDays(10),
-            repeatRule=ScheduleRepeatRule.DAILY,isCompleted=true,completedAt=now)
+    @Test fun `completed series keeps scheduled dates on both sides of completion and skips cancellations`() {
+        val start=day.minusDays(3)
+        val value=p().copy(timeMode=PlanTimeMode.ALL_DAY,allDayStartDate=start,allDayEndDate=start,
+            repeatRule=ScheduleRepeatRule.DAILY,repeatInterval=2,repeatEndDate=day.plusDays(2),
+            isCompleted=true,completedAt=now)
         assertTrue(query(listOf(value),PlanCalendarMode.MONTH).values.flatten().isEmpty())
-        val visible=query(listOf(value),PlanCalendarMode.MONTH,completed=true).values.flatten()
-        assertEquals(1,visible.size);assertEquals(PlanOccurrenceTime.Completion(now),visible.single().occurrence!!.time)
+        val visible=query(listOf(value),PlanCalendarMode.MONTH,completed=true,
+            exceptions=mapOf(1L to listOf(PlanException(1,day.minusDays(1),true))))
+        assertEquals(listOf(start,day.plusDays(1)),visible.filterValues { it.isNotEmpty() }.keys.toList())
+        for (date in listOf(start,day.plusDays(1))) {
+            val row=visible.getValue(date).single()
+            assertEquals(value,row.plan)
+            assertEquals(PlanOccurrenceTime.AllDay(date,date),row.occurrence!!.time)
+        }
+    }
+    @Test fun `completed timed repetitions keep overnight spans across the month boundary`() {
+        val value=p().copy(timeMode=PlanTimeMode.TIMED,startAt=Instant.parse("2026-10-24T15:00:00Z"),
+            endAt=Instant.parse("2026-10-24T17:00:00Z"),repeatRule=ScheduleRepeatRule.WEEKLY,
+            repeatEndDate=LocalDate.parse("2026-10-31"),isCompleted=true,completedAt=now)
+        val nextMonth=LocalDate.parse("2026-11-01")
+        val visible=query(listOf(value),PlanCalendarMode.MONTH,nextMonth,completed=true)
+        assertEquals(LocalDate.parse("2026-10-31"),visible.values.flatten().single().occurrence!!.occurrenceDate)
+        assertEquals(value,visible.getValue(nextMonth).single().plan)
     }
     @Test fun `completed single stays on actual deadline instead of completion day`() {
         val value=p().copy(timeMode=PlanTimeMode.DEADLINE,dueDate=day.minusDays(1),isCompleted=true,completedAt=now)
@@ -94,5 +111,11 @@ class PlanCalendarQueryTest {
         val values=listOf(p().copy(timeMode=PlanTimeMode.ALL_DAY,allDayStartDate=end,allDayEndDate=end,timeZone="Pacific/Kiritimati"))
         val result=PlanCalendarQuery.select(values,day,PlanCalendarMode.MONTH,ZoneId.of("Etc/GMT+12"))
         assertEquals(listOf(end),result.filterValues { it.isNotEmpty() }.keys.toList())
+    }
+    @Test fun `completed all day series stays on its saved date across distant zones`() {
+        val value=p().copy(timeMode=PlanTimeMode.ALL_DAY,allDayStartDate=day,allDayEndDate=day,
+            timeZone="Pacific/Kiritimati",repeatRule=ScheduleRepeatRule.WEEKLY,isCompleted=true,completedAt=now)
+        val result=PlanCalendarQuery.select(listOf(value),day,PlanCalendarMode.DAY,ZoneId.of("Etc/GMT+12"),includeCompleted=true)
+        assertEquals(PlanOccurrenceTime.AllDay(day,day),result.getValue(day).single().occurrence!!.time)
     }
 }
