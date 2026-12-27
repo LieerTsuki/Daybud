@@ -4,13 +4,11 @@
 
 ## 当前版本与正式下载
 
-**当前正式版：1.4.2 / code18，2026-10-27发布。** 计划月历中的已完成任务标签改为灰色，撤销完成后恢复原四象限配色；正式APK已完成签名、回归及API35覆盖升级验证。
+**当前正式版 1.4.3 / code19，2026-12-28 发布。** 修复重复计划勾选完成后从月历原定日期消失的问题。完成后标签变灰，撤销后恢复原象限颜色。勾选仍会完成整个系列，已取消的日期继续跳过。
 
-[下载1.4.2正式APK](https://github.com/LieerTsuki/Daybud/releases/download/v1.4.2/rizhiya-1.4.2.apk) · [1.4.2版本说明](https://github.com/LieerTsuki/Daybud/releases/tag/v1.4.2) · [本次更新内容](CHANGELOG.md) · [发布验收](docs/calendar-completed-colors-acceptance.md) · [历史版本与验收记录](README.history.md)
+[下载 1.4.3 正式 APK](https://github.com/LieerTsuki/Daybud/releases/download/v1.4.3/rizhiya-1.4.3.apk) · [1.4.3 版本说明](https://github.com/LieerTsuki/Daybud/releases/tag/v1.4.3) · [本次更新内容](CHANGELOG.md) · [发布验收](docs/recurring-calendar-completion.md) · [历史版本与验收记录](README.history.md)
 
-本次配色适配明暗主题，任务原有象限和日期保持。APK及三个说明/校验附件已完整回下载核对字节数与SHA256，见[公开发布回执](docs/evidence/calendar-1.4.2-publication.json)。
-
-**1.4.3 / code19 已通过本地验证，尚未发布**　勾选完成整个重复系列后，月历在原定日期保留灰色标签，撤销后恢复原象限颜色。详见[重复计划月历验证记录](docs/recurring-calendar-completion.md)。
+已在独立 Android 15 模拟器验证从 1.4.2 覆盖升级及明暗主题的显示效果。正式 APK 和三个说明、校验附件均已通过公开下载链接回下载核对，见[公开发布回执](docs/evidence/calendar-1.4.3-publication.json)。
 
 ## 可以做什么
 
@@ -45,7 +43,7 @@
 
 ## 保存数据与换机
 
-定期到“设置”导出完整备份。当前沿用 **Room8 / V4完整归档**，包含计划、打卡、订阅、日记、草稿、日记附件与设置，保留历史兼容字段；1.4.2不升级数据库结构或备份格式。
+定期到“设置”导出完整备份。当前沿用 **Room8 / V4完整归档**，包含计划、打卡、订阅、日记、草稿、日记附件与设置，保留历史兼容字段。1.4.3 不升级数据库结构或备份格式。
 
 恢复前会校验文件，并要求保存当前数据的保护备份和独立确认；恢复是完整替换，不合并。备份文件未加密，SHA256校验不等于加密，请保存在可信位置。换机后在新手机恢复归档，手机之间不会自动同步。[备份格式与兼容说明](docs/backup-format-v4.md)
 

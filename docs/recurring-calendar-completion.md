@@ -1,6 +1,10 @@
 # 计划手账重复计划完成显示验证
 
-2026-12-28。目标版本 1.4.3 / code19。发布前验证通过。
+2026-12-28。正式版本 1.4.3 / code19，已发布并核对公开下载。
+
+## 发布结果
+
+2026-12-28T01:53:49+08:00 已发布 [v1.4.3](https://github.com/LieerTsuki/Daybud/releases/tag/v1.4.3)。标签对应[源码提交](https://github.com/LieerTsuki/Daybud/commit/0017c209e78823d9ca17c6e13bdb9fde4fcfd6dd)，已核对为正式 Latest Release。通过公开链接匿名下载 APK、UPDATE.md、SIGNING.json 和 SHA256SUMS.txt，全部与本地文件逐字节及 SHA-256 一致。见[下载回执](evidence/calendar-1.4.3-publication.json)和[标签的远程 CI](https://github.com/LieerTsuki/Daybud/actions/runs/52148211620)。下文测试数字来自本地报告。
 
 ## 行为
 

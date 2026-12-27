@@ -2,14 +2,13 @@
 
 本文件随每次版本更新维护。未发布区是开发进度，不代表手机安装包已经包含新功能。
 
-## 未发布
-
-### 1.4.3 / code19 · 重复计划完成显示（2026-12-28 构建）
+## 1.4.3 / code19 · 重复计划完成显示（2026-12-28 已发布）
 
 - 修复重复计划勾选完成后从原日期消失的问题。月历在各次原定日期保留灰色标签，撤销完成后恢复原象限配色。已取消的日期继续跳过。
 - 勾选仍完成整个系列。未设结束日期的系列在后续月份也会按原规则显示灰色标签，不再触发提醒。四象限的已完成分组和统计方式保持不变。
 - 沿用原包名、签名轮换链、Room 8 和 V4 备份格式，无需迁移。升级前建议导出备份，使用同签名正式 APK 覆盖安装，不卸载、不清数据。详见[验证记录](docs/recurring-calendar-completion.md)。
 - 版本更新后 1,282 项 JVM 测试、24 项结构测试与 17 项签名工具测试通过。Debug、Release 和设备测试包构建成功，Debug 和 Release Lint 各 0 错误、23 警告。API 35 独立模拟器从 1.4.2 覆盖升级后，25 张表和应用 UID 核对一致，明暗主题的完成与撤销已实测。未运行完整设备自动化或真机回归，合成样本未覆盖附件。见[验证摘要](docs/evidence/calendar-1.4.3-validation.json)。
+- 2026-12-28T01:53:49+08:00 发布正式 Latest Release。发布源码 `0017c209e78823d9ca17c6e13bdb9fde4fcfd6dd` 已推送 main。APK、UPDATE.md、SIGNING.json 和 SHA256SUMS.txt 已匿名回下载，逐字节及 SHA-256 均与本地一致。[下载 1.4.3 正式 APK](https://github.com/LieerTsuki/Daybud/releases/download/v1.4.3/rizhiya-1.4.3.apk) · [正式 Release](https://github.com/LieerTsuki/Daybud/releases/tag/v1.4.3) · [发布回执](docs/evidence/calendar-1.4.3-publication.json)。
 
 ## 1.4.2 / code18 · 月历完成状态配色（2026-10-27已发布）
 
