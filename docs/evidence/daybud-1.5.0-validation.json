@@ -1,6 +1,6 @@
-﻿{
+{
     "date":  "2026-12-28",
-    "status":  "release-candidate",
+    "status":  "published",
     "versionName":  "1.5.0",
     "versionCode":  20,
     "baseline":  "1.4.3 / code19",
@@ -120,7 +120,7 @@
                             "certificateSha256":  "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
                             "legacyCertificateSha256":  "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
                             "rotationMinSdk":  28,
-                            "signingReceipt":  "../../.tools/release-1.5.0/delivery/rizhiya-1.5.0.signing.json"
+                            "signingReceipt":  "https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/SIGNING.json"
                         },
     "signedUpgrade":  {
                           "status":  "passed",
@@ -245,5 +245,13 @@
     "limitations":  [
                         "本机没有 API 26/28 系统镜像，未执行这两个平台的真实覆盖升级",
                         "未运行真机通知、不同桌面组件宿主和应用商店审核"
-                    ]
+                    ],
+    "release":  {
+                    "version":  "1.5.0",
+                    "versionCode":  20,
+                    "publishedAt":  "2026-12-28T03:43:57Z",
+                    "sourceCommit":  "dc6356885eb7e6b3688586078777015ee488d588",
+                    "url":  "https://github.com/LieerTsuki/Daybud/releases/tag/v1.5.0",
+                    "apkUrl":  "https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/rizhiya-1.5.0.apk"
+                }
 }

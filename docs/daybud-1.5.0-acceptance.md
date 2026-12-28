@@ -27,7 +27,7 @@
 - 25 张表的行数与内容摘要保持一致。
 - 新包实际 SHA-256 为 a600ae02fb70294197a6755efb3f9799c37c3fabc75a0a6bb03ba83c5572d227。
 
-详细机器证据见 [验收 JSON](evidence/daybud-1.5.0-validation.json) 和公开签名回执 [SIGNING.json](../.tools/release-1.5.0/delivery/SIGNING.json)。
+详细机器证据见 [验收 JSON](evidence/daybud-1.5.0-validation.json) 和公开签名回执 [公开 SIGNING.json](https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/SIGNING.json)。
 
 ## 数据兼容与限制
 

@@ -1,0 +1,39 @@
+﻿{
+    "version":  "1.5.0",
+    "versionCode":  20,
+    "url":  "https://github.com/LieerTsuki/Daybud/releases/tag/v1.5.0",
+    "publishedAt":  "2026-12-28T03:43:57Z",
+    "publishedAtChina":  "2026-12-28T11:43:57+08:00",
+    "sourceCommit":  "dc6356885eb7e6b3688586078777015ee488d588",
+    "tag":  "v1.5.0",
+    "latest":  true,
+    "draft":  false,
+    "prerelease":  false,
+    "assets":  [
+                   {
+                       "name":  "rizhiya-1.5.0.apk",
+                       "bytes":  12907184,
+                       "sha256":  "a600ae02fb70294197a6755efb3f9799c37c3fabc75a0a6bb03ba83c5572d227",
+                       "url":  "https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/rizhiya-1.5.0.apk"
+                   },
+                   {
+                       "name":  "UPDATE.md",
+                       "bytes":  1939,
+                       "sha256":  "6638de98c9b9884693df0bd1190d5242dd982614e7f7cb174d5c9a3165a035eb",
+                       "url":  "https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/UPDATE.md"
+                   },
+                   {
+                       "name":  "SIGNING.json",
+                       "bytes":  6556,
+                       "sha256":  "d4510caa5e83f3b80d8779dda7995cfb90954c0ae5719355563dab2dda1ed135",
+                       "url":  "https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/SIGNING.json"
+                   },
+                   {
+                       "name":  "SHA256SUMS.txt",
+                       "bytes":  242,
+                       "sha256":  "b41e91ee1e00da3b83e19ffceb82e1fea8c6020bbece29b1b5f20c6d832dc9bb",
+                       "url":  "https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/SHA256SUMS.txt"
+                   }
+               ],
+    "verification":  "anonymous complete downloads matched local bytes and SHA256"
+}
