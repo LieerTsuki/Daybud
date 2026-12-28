@@ -18,6 +18,7 @@
 - 已知限制。本机没有 API 26/28 系统镜像，因此没有执行这两个平台的真实覆盖升级。尚未完成真机通知、不同桌面宿主和应用商店审核。
 
 - 2026-12-28T03:43:57Z（北京时间 11:43:57）发布正式 Latest Release。发布源码 dc6356885eb7e6b3688586078777015ee488d588 已推送 main，tag 为 v1.5.0。APK、UPDATE.md、SIGNING.json 和 SHA256SUMS.txt 已匿名回下载并逐字节核对一致。[下载 1.5.0 正式 APK](https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/rizhiya-1.5.0.apk) · [正式 Release](https://github.com/LieerTsuki/Daybud/releases/tag/v1.5.0) · [发布回执](docs/evidence/daybud-1.5.0-publication.json) · [验收记录](docs/daybud-1.5.0-acceptance.md)。
+
 ## 1.4.3 / code19 · 重复计划完成显示（2026-12-28 已发布）
 
 - 修复重复计划勾选完成后从原日期消失的问题。月历在各次原定日期保留灰色标签，撤销完成后恢复原象限配色。已取消的日期继续跳过。
