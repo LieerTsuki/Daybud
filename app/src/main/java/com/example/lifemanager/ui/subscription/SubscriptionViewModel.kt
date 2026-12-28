@@ -276,7 +276,7 @@ class SubscriptionViewModel @Inject constructor(
                     withContext(Dispatchers.Main.immediate) {
                         controls.update { state ->
                             if (state.editor.sessionId == session && state.editor.generation == token && state.editor.isOpen)
-                                state.copy(editor = state.editor.copy(currency = subscription?.currency ?: "CNY",
+                                state.copy(editor = state.editor.copy(
                                     reminderDays = if (subscription == null) emptySet() else days.toSet(), isLoadingReminders = false))
                             else state
                         }
@@ -319,13 +319,15 @@ class SubscriptionViewModel @Inject constructor(
         val editor = controls.value.editor.copy(reminderDays = controls.value.editor.reminderDays.toSet())
         if (!editor.isOpen || editor.isSaving || editor.isLoadingReminders || editor.preferencesError != null || controls.value.isBusy || editor.generation != generation) return
         val token = eventToken(generation) ?: return
-        // Hidden historical fields are immutable here; never relabel an old foreign amount.
-        val currency = editor.original?.currency ?: "CNY"
+        // An existing subscription and its historical charges must never be relabelled.
+        val currency = editor.original?.currency ?: editor.currency.trim().uppercase(Locale.ROOT)
         val amount = SubscriptionRules.parseAmountMinor(editor.amount, currency)
         val next = parseDate(editor.nextBillingDate)
         val start = parseDate(editor.startDate)
         val validation = when {
             editor.name.isBlank() -> "订阅名称不能为空"
+            runCatching { java.util.Currency.getInstance(currency).defaultFractionDigits }.getOrDefault(-1) < 0 ->
+                "请输入有效的三位币种代码，例如 CNY"
             amount == null -> "请输入有效正数金额，精度须符合币种"
             next == null || start == null -> "请输入有效日期（YYYY-MM-DD）"
             else -> null
@@ -335,7 +337,8 @@ class SubscriptionViewModel @Inject constructor(
         val original = editor.original
         val subscription = Subscription(id = original?.id ?: 0, appName = editor.name.trim(), amountMinor = amount!!,
             currency = currency, billingCycle = editor.billingCycle, nextBillingDate = next!!, startDate = start!!,
-            category = original?.category, note = original?.note, isActive = original?.isActive ?: true,
+            category = if (original == null) editor.category.trim().ifEmpty { null } else original.category,
+            note = original?.note, isActive = original?.isActive ?: true,
             cancelDate = original?.cancelDate, createdAt = original?.createdAt ?: now, updatedAt = now)
         SubscriptionRules.validate(subscription)?.let { message ->
             controls.update { it.copy(editor = editor.copy(validationMessage = message)) }; return
@@ -343,7 +346,8 @@ class SubscriptionViewModel @Inject constructor(
         controls.update { it.copy(editor = editor.copy(isSaving = true)) }
         mutate(token, "保存订阅失败") {
             val current = original?.let { checkNotNull(repository.getSubscription(it.id)) { "订阅已被删除" } }
-            val saved = subscription.copy(isActive = current?.isActive ?: true, category = current?.category, note = current?.note,
+            val saved = subscription.copy(isActive = current?.isActive ?: true,
+                category = if (current == null) subscription.category else current.category, note = current?.note,
                 cancelDate = current?.cancelDate, createdAt = current?.createdAt ?: subscription.createdAt)
             require(SubscriptionRules.validate(saved) == null) { "日期与当前订阅状态不一致" }
             val id = repository.saveSubscription(saved, editor.reminderDays)

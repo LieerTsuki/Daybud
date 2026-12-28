@@ -65,6 +65,28 @@ class InteractiveForestTest {
         compose.runOnIdle { assertEquals(11L, watered) }
     }
 
+    @Test fun forestAnnouncesLocalSeasonAndDaylightEvenWithDarkTheme() {
+        val morning = java.time.LocalDateTime.of(2026, 3, 1, 6, 0)
+        val current = mutableStateOf(state().copy(localTime = morning))
+        show(current, large = true)
+        compose.onNodeWithText("日子芽森林 · 春日").assertExists()
+        compose.runOnIdle { current.value = current.value.copy(localTime = morning.plusHours(12)) }
+        compose.onNodeWithText("日子芽森林 · 春夜").assertExists()
+        compose.onNodeWithContentDescription("选择树木：阅读，第1棵树").performClick()
+        compose.onNodeWithContentDescription("浇水：阅读，第1棵树").assertIsEnabled()
+    }
+
+    @Test fun forestUsesDistinctMeadowsAcrossSeasonsAndNightInBothThemes() {
+        val morning = java.time.LocalDateTime.of(2026, 3, 1, 6, 0)
+        val days = listOf(0L, 3L, 6L, 9L).map { forestLight(morning.plusMonths(it)) }
+        assertEquals(listOf("春日", "夏日", "秋日", "冬日"), days.map { it.label })
+        val night = forestLight(morning.minusMinutes(1))
+        assertEquals("春夜", night.label)
+        listOf(true, false).forEach { dark ->
+            assertEquals(5, (days + night).map { it.ground(dark) }.distinct().size)
+        }
+    }
+
     @Test fun matureTreesStayInSceneAndPlantingUsesTheSelectedHabit() {
         val current = mutableStateOf(state(listOf(tree(11, 1, 20), tree(12, 1, 0), tree(22, 2, 20))))
         var planted: Long? = null

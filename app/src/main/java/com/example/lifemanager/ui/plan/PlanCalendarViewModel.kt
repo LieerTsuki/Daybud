@@ -36,8 +36,7 @@ class PlanCalendarViewModel(private val repository:PlanRepository,private val ac
                     repository.observeAll().collect {
                         // An emission is invalidation only: fetch facts under the captured generation permit.
                         access.read({
-                            val plans=repository.observeAll().first()
-                            val exceptions=plans.filter { it.isRepeating }.associate { it.id to repository.getExceptions(it.id) }
+                            val (plans, exceptions) = repository.readCalendarSnapshot()
                             PlanCalendarQuery.select(plans,context.choice.date,context.choice.mode,context.choice.zone,exceptions,context.choice.completed)
                         }) { token,days -> state.update { it.copy(generation=token,days=days,displayZone=context.choice.zone,
                             isAvailable=true,isLoading=false,readError=null) } }

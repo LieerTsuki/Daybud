@@ -93,7 +93,7 @@ fun LifeManagerTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM, null -> darkTheme
     }
-    val colors = if (useDarkTheme) DarkColors else LightColors
+    val colors = (if (useDarkTheme) DarkColors else LightColors).withAccent(LocalAppearance.current?.accent, useDarkTheme)
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
         view.context.findActivity()?.window?.let { window ->

@@ -8,18 +8,61 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import java.time.LocalDateTime
+
+internal enum class ForestSeason(val label: String, val sky: Color, val meadow: Color, val hill: Color) {
+    SPRING("春", Color(0xFFFCE8DF), Color(0xFFDBECC5), Color(0xFFA6CDA4)),
+    SUMMER("夏", Color(0xFFBEE6F8), Color(0xFFACE3AB), Color(0xFF62BB92)),
+    AUTUMN("秋", Color(0xFFFFE8C1), Color(0xFFF7D89E), Color(0xFFD89764)),
+    WINTER("冬", Color(0xFFD5E4F6), Color(0xFFE9F7FF), Color(0xFF98B7CE)),
+}
+
+internal data class ForestLight(val season: ForestSeason, val night: Boolean) {
+    val label get() = season.label + if (night) "夜" else "日"
+    fun shade(color: Color, darkTheme: Boolean): Color = lerp(color, Color(0xFF12263E), when {
+        night -> .73f
+        darkTheme -> .47f
+        else -> 0f
+    })
+    fun ground(darkTheme: Boolean) = shade(season.meadow, darkTheme)
+}
+
+internal fun forestLight(time: LocalDateTime) = ForestLight(
+    season = when (time.monthValue) {
+        in 3..5 -> ForestSeason.SPRING
+        in 6..8 -> ForestSeason.SUMMER
+        in 9..11 -> ForestSeason.AUTUMN
+        else -> ForestSeason.WINTER
+    },
+    night = time.hour !in 6..17,
+)
 
 /** Continuous world art in logical coordinates, shared by every task's tree. */
-internal fun DrawScope.drawForestLandscape(height: Float, dark: Boolean) {
+internal fun DrawScope.drawForestLandscape(height: Float, light: ForestLight, darkTheme: Boolean) {
+    val dark = darkTheme || light.night
+    val season = light.season
     val ink = if (dark) Color(0xFFB5D9BE) else Color(0xFF497D5D)
-    val sky = if (dark) Color(0xFF233D42) else Color(0xFFEAF4E9)
-    val grass = if (dark) Color(0xFF365A45) else Color(0xFFDBECC5)
+    val sky = if (light.night) Color(0xFF192F54) else light.shade(season.sky, darkTheme)
+    val grass = light.ground(darkTheme)
+    val hill = light.shade(season.hill, darkTheme)
     drawRect(sky, size = Size(480f, height))
-    drawCircle(if (dark) Color(0xFFE9DEC0) else Color(0xFFFFDF9A), 28f, Offset(386f, 58f))
-    drawCircle(ink, 1.8f, Offset(379f, 56f)); drawCircle(ink, 1.8f, Offset(393f, 56f))
-    drawArc(ink, 15f, 150f, false, Offset(380f, 57f), Size(12f, 8f), style = Stroke(1.4f, cap = StrokeCap.Round))
+    if (light.night) {
+        repeat(22) { i ->
+            drawCircle(Color(0xFFFFEDBA), if (i % 4 == 0) 2f else 1f,
+                Offset((i * 71 % 454) + 12f, (i * 37 % 84) + 10f))
+        }
+        drawCircle(Color(0xFFFFF1BE), 28f, Offset(386f, 58f))
+        drawCircle(sky, 24f, Offset(397f, 49f))
+    } else {
+        drawCircle(Color(0x66FFF5C7), 36f, Offset(386f, 58f))
+        drawCircle(Color(0xFFFFD37D), 28f, Offset(386f, 58f))
+        val face = Color(0xFF875032)
+        drawCircle(face, 1.8f, Offset(379f, 56f)); drawCircle(face, 1.8f, Offset(393f, 56f))
+        drawArc(face, 15f, 150f, false, Offset(380f, 57f), Size(12f, 8f), style = Stroke(1.4f, cap = StrokeCap.Round))
+    }
     listOf(Offset(52f, 51f), Offset(233f, 37f), Offset(442f, 114f)).forEach { p ->
-        val cloud = if (dark) Color(0xFF6C8A7B) else Color(0xFFFFFDF2)
+        val cloud = if (light.night) Color(0xFF465B7D) else Color(0xFFFFFDF2)
         drawOval(cloud, p, Size(68f, 17f)); drawCircle(cloud, 15f, p + Offset(24f, 2f))
         drawCircle(cloud, 11f, p + Offset(44f, 1f))
     }
@@ -27,17 +70,17 @@ internal fun DrawScope.drawForestLandscape(height: Float, dark: Boolean) {
         moveTo(0f, 145f); cubicTo(80f, 72f, 130f, 105f, 213f, 139f)
         cubicTo(310f, 62f, 376f, 107f, 480f, 142f); lineTo(480f, height); lineTo(0f, height); close()
     }
-    drawPath(farHill, if (dark) Color(0xFF486F58) else Color(0xFFB4D9B3))
+    drawPath(farHill, hill)
     val middleHill = Path().apply {
         moveTo(0f, 153f); cubicTo(100f, 179f, 192f, 104f, 295f, 145f)
         cubicTo(376f, 193f, 416f, 128f, 480f, 157f); lineTo(480f, height); lineTo(0f, height); close()
     }
-    drawPath(middleHill, if (dark) Color(0xFF3D634D) else Color(0xFFC7E2B9))
+    drawPath(middleHill, lerp(hill, grass, .5f))
     val meadow = Path().apply {
         moveTo(0f, 202f); cubicTo(116f, 159f, 252f, 212f, 480f, 176f)
         lineTo(480f, height); lineTo(0f, height); close()
     }
-    drawPath(meadow, Brush.verticalGradient(listOf(grass, if (dark) Color(0xFF294C3E) else Color(0xFFEAF0CE)), 180f, height))
+    drawPath(meadow, Brush.verticalGradient(listOf(grass, lerp(grass, hill, .35f)), 180f, height))
     val trail = Path().apply {
         moveTo(467f, 174f); cubicTo(414f, 232f, 463f, 286f, 426f, 324f)
         cubicTo(371f, 384f, 472f, height - 83f, 379f, height + 20f)
@@ -62,8 +105,14 @@ internal fun DrawScope.drawForestLandscape(height: Float, dark: Boolean) {
             if (x < 404f && !(y > height - 100 && x < 180)) {
                 drawLine(ink.copy(alpha = .28f), Offset(x, y), Offset(x - 3f, y - 6f), 1.3f, StrokeCap.Round)
                 drawLine(ink.copy(alpha = .28f), Offset(x, y), Offset(x + 4f, y - 7f), 1.3f, StrokeCap.Round)
-                if ((row + column) % 4 == 0) {
-                    val fill = if ((row + column) % 2 == 0) Color(0xFFFFBDAB) else Color(0xFFFFE9AA)
+                if (season == ForestSeason.WINTER) {
+                    drawCircle(Color.White, 2.8f, Offset(x + 9f, y - 9f))
+                    drawCircle(Color.White, 1.7f, Offset(x + 21f, y + 8f))
+                } else if (season == ForestSeason.AUTUMN) {
+                    val leaf = if ((row + column) % 2 == 0) Color(0xFFDC7756) else Color(0xFFF7B841)
+                    drawOval(leaf, Offset(x + 2f, y - 7f), Size(12f, 6f))
+                } else if ((row + column) % 4 == 0) {
+                    val fill = if (season == ForestSeason.SPRING) Color(0xFFFFABBD) else Color(0xFFFFE9AA)
                     listOf(Offset(-3f, 0f), Offset(3f, 0f), Offset(0f, -3f), Offset(0f, 3f)).forEach {
                         drawCircle(fill, 2.8f, Offset(x + 10f, y - 3f) + it)
                     }

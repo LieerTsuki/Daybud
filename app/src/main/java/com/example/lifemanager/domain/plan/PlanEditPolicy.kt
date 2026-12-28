@@ -1,7 +1,6 @@
 package com.example.lifemanager.domain.plan
 
 import java.time.ZoneId
-import kotlinx.coroutines.flow.first
 
 data class PlanConflictProof(val candidate: Plan, val window: PlanWindow, val conflicts: List<Plan>, val exceptions: List<PlanException>)
 data class PlanEditPolicy(val original: Plan?, val confirmed: PlanConflictProof? = null)
@@ -34,10 +33,10 @@ internal suspend fun verifyPlanEdit(repository:PlanRepository,plan:Plan,policy:P
         else->candidate.allDayEndDate!!.plusDays(1)
     }
     val window=PlanWindow(first.atStartOfDay(zone).toInstant(),maxOf(first.plusDays(30),last).atStartOfDay(zone).toInstant())
-    val all=repository.observeAll().first()
+    val (all, byPlan)=repository.readCalendarSnapshot()
     // An undated persisted candidate may retain cancellation exceptions when reactivated.
     val exceptionIds=all.filter { it.isScheduled }.map { it.id }.toSet()+listOfNotNull(candidate.id.takeIf { it>0 })
-    val exceptions=exceptionIds.flatMap { repository.getExceptions(it) }
+    val exceptions=exceptionIds.flatMap { byPlan[it].orEmpty() }
     val conflicts=PlanConflicts.find(candidate,all,window,exceptions).sortedBy { it.id }
     if(conflicts.isNotEmpty()) {
         val relevant=conflicts.map { it.id }.toSet()+candidate.id

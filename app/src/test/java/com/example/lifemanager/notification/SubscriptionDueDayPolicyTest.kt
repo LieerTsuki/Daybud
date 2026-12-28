@@ -38,12 +38,12 @@ class SubscriptionDueDayPolicyTest {
         assertEquals(Instant.parse("2026-11-22T01:00:00Z"), after.triggerAt)
     }
 
-    @Test fun `due day delivery is automatic for empty and legacy preferences but old offsets cannot post`() {
+    @Test fun `due day delivery is automatic and advances require stored selection`() {
         for (stored in listOf(emptySet(), setOf(1), setOf(1, 3, 7))) {
             assertTrue(SubscriptionReminderRules.matchesCurrentReminder(value, stored, 0, due,
                 Instant.parse("2026-10-22T01:05:00Z"), zone))
             for (legacy in setOf(1, 3, 7)) {
-                assertFalse(SubscriptionReminderRules.matchesCurrentReminder(value, stored, legacy, due,
+                assertEquals(legacy in stored, SubscriptionReminderRules.matchesCurrentReminder(value, stored, legacy, due,
                     due.minusDays(legacy.toLong()).atTime(9, 0).atZone(zone).toInstant(), zone))
             }
         }
@@ -76,7 +76,7 @@ class SubscriptionDueDayPolicyTest {
         } finally { f.close() }
     }
 
-    @Test fun `startup recalibrates legacy and empty preferences without rewriting Room and removes old alarms`() = runBlocking {
+    @Test fun `startup replaces legacy alarms from Room and deselection removes individual alarms and cards`() = runBlocking {
         val f = UnifiedReminderTestFixture()
         try {
             f.clock.at = Instant.parse("2026-10-18T00:00:00Z")
@@ -86,16 +86,26 @@ class SubscriptionDueDayPolicyTest {
             seedLegacyAlarms(f, legacyId)
             SubscriptionNotificationHelper.showReminder(f.context, value.copy(id = legacyId), 3, due, DataGeneration(0))
             assertEquals(1, f.notifications.activeNotifications.size)
+            assertEquals("音乐 3 天后扣费", f.notifications.activeNotifications.single().notification.extras.getCharSequence("android.text").toString())
             assertEquals(3, f.alarms.scheduledAlarms.size)
             f.subscriptionCalibration.reconcile(DataGeneration(0), false)
             assertEquals(setOf("lifemanager://subscription-reminder/$legacyId/0/2026-10-22",
+                "lifemanager://subscription-reminder/$legacyId/1/2026-10-22",
+                "lifemanager://subscription-reminder/$legacyId/3/2026-10-22",
+                "lifemanager://subscription-reminder/$legacyId/7/2026-11-22",
                 "lifemanager://subscription-reminder/$emptyId/0/2026-10-22"),
                 f.alarms.scheduledAlarms.map { shadowOf(assertNotNull(it.operation)).savedIntent.dataString }.toSet())
-            assertTrue(f.alarms.scheduledAlarms.all { it.triggerAtTime == Instant.parse("2026-10-22T01:00:00Z").toEpochMilli() })
+            assertEquals(listOf("10-19", "10-21", "10-22", "10-22", "11-15").map {
+                Instant.parse("2026-${it}T01:00:00Z").toEpochMilli()
+            }, f.alarms.scheduledAlarms.map { it.triggerAtTime }.sorted())
             assertEquals(setOf(1, 3, 7), f.subscriptions.getReminderDays(legacyId))
             assertEquals(emptySet(), f.subscriptions.getReminderDays(emptyId))
             assertEquals(listOf(legacyId, emptyId), f.subscriptions.getSubscriptions().map { it.id }.sorted())
-            assertTrue(f.notifications.activeNotifications.isEmpty(), "Retired advance-reminder cards must disappear on upgrade")
+            assertEquals(1, f.notifications.activeNotifications.size)
+            f.subscriptions.saveSubscription(value.copy(id = legacyId), setOf(1))
+            f.subscriptionCalibration.reconcile(DataGeneration(0), false)
+            assertEquals(3, f.alarms.scheduledAlarms.size)
+            assertTrue(f.notifications.activeNotifications.isEmpty())
         } finally { f.close() }
     }
 

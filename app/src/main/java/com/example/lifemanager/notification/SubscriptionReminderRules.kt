@@ -10,8 +10,6 @@ import java.time.ZoneId
 data class SubscriptionReminderOccurrence(val dueDate: LocalDate, val triggerAt: Instant)
 
 object SubscriptionReminderRules {
-    // Include retired offsets only so their operational alarms/cards can be identified and removed.
-    // Persisted reminder preferences remain untouched for strict historical backup compatibility.
     val supportedDays: Set<Int> = setOf(0, 1, 3, 7)
     const val DUE_DAY = 0
     private val reminderTime = LocalTime.of(9, 0)
@@ -22,7 +20,7 @@ object SubscriptionReminderRules {
         now: Instant,
         zone: ZoneId,
     ): SubscriptionReminderOccurrence? {
-        if (daysBefore != DUE_DAY || !subscription.isActive) return null
+        if (daysBefore !in supportedDays || !subscription.isActive) return null
         val localNow = now.atZone(zone)
         // A fresh schedule at or after nine must seek the next cycle instead of replaying today.
         val firstReminderDate = if (localNow.toLocalTime().isBefore(reminderTime)) {
@@ -46,14 +44,17 @@ object SubscriptionReminderRules {
         zone: ZoneId,
     ): Boolean {
         // Automatic due-day reminders apply even when the historical preference set is empty.
-        // A queued advance-reminder broadcast from an older app must never post after upgrade.
-        if (subscription == null || daysBefore != DUE_DAY) return false
+        // Recheck the persisted selection even for an already queued broadcast.
+        if (subscription == null || !isSelected(daysBefore, selectedDays)) return false
         // Permit inexact delivery later on the same local day; reject historical/early payloads.
         val todayStart = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
         val occurrence = nextReminder(subscription, daysBefore, todayStart.minusNanos(1), zone) ?: return false
         return occurrence.dueDate == dueDate && occurrence.triggerAt <= now &&
             occurrence.triggerAt.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()
     }
+
+    internal fun isSelected(days: Int, selected: Set<Int>): Boolean =
+        days == DUE_DAY || (days in supportedDays && days in selected)
 
     fun shouldPreservePending(
         subscription: Subscription,

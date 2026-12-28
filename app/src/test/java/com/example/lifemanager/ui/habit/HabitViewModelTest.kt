@@ -7,6 +7,9 @@ import com.example.lifemanager.domain.model.HabitRecord
 import com.example.lifemanager.domain.repository.HabitRepository
 import com.example.lifemanager.ui.common.testGenerationAccess
 import java.time.Instant
+import java.time.Clock
+import java.time.ZoneId
+import java.time.YearMonth
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +30,60 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HabitViewModelTest {
+    @Test fun rollingWeekCrossesMonthForEveryHabitAndDoesNotFollowCalendarNavigation() = runTest {
+        val today = LocalDate.of(2027, 1, 2)
+        val clock = Clock.fixed(Instant.parse("2027-01-01T16:05:00Z"), ZoneId.of("Asia/Shanghai"))
+        val lastYear = LocalDate.of(2026, 12, 31)
+        val habits = listOf(habit(1).copy(startDate = lastYear), habit(2).copy(startDate = today))
+        val records = listOf(
+            HabitRecord(habitId = 1, date = lastYear, createdAt = Instant.EPOCH),
+            HabitRecord(habitId = 1, date = today.plusDays(1), createdAt = Instant.EPOCH),
+            HabitRecord(habitId = 1, date = LocalDate.of(2024, 1, 1), createdAt = Instant.EPOCH),
+        )
+        withModel(FakeHabitRepository(habits, records), clock) { model ->
+            val state = model.uiState.value
+            assertEquals(YearMonth.of(2027, 1), state.visibleMonth)
+            assertEquals(listOf(7, 7), state.cards.map { it.recentDays.size })
+            assertEquals(LocalDate.of(2026, 12, 27), state.cards.first().recentDays.first().date)
+            assertEquals(today, state.cards.first().recentDays.last().date)
+            assertTrue(state.cards.first().recentDays[4].isCompleted)
+            assertFalse(state.cards.last().recentDays[4].isExpected)
+            assertFalse(state.cards.last().recentDays[4].isCompleted)
+            assertEquals(2, state.statistics?.totalCompleted)
+            assertEquals(lastYear, state.statistics?.lastCompleted)
+            val curve = assertNotNull(state.statistics).growthCurve
+            assertEquals(31, curve.size) // baseline plus 30 daily values
+            assertEquals(listOf(0, 1, 1, 1), curve.takeLast(4))
+            model.previousMonth()
+            advanceUntilIdle()
+            assertEquals(state.cards, model.uiState.value.cards)
+            assertEquals(curve, model.uiState.value.statistics?.growthCurve)
+            assertTrue(model.uiState.value.statistics!!.calendarDays.last().isCompleted)
+        }
+    }
+
+    @Test fun futureUnscheduledAndStaleCheckInsAreRefused() = runTest {
+        val today = LocalDate.of(2027, 1, 2)
+        val clock = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneId.of("UTC"))
+        val habit = habit(1).copy(startDate = today.minusDays(7), frequencyType = HabitFrequencyType.CUSTOM,
+            customDaysOfWeek = setOf(today.dayOfWeek, today.plusDays(1).dayOfWeek))
+        withModel(FakeHabitRepository(listOf(habit)), clock) { model ->
+            val token = model.uiState.value.generation
+            model.toggleDate(1, HabitCalendarDay(today.plusDays(1), true, false), token)
+            advanceUntilIdle()
+            assertFalse(model.uiState.value.statistics!!.calendarDays[2].isCompleted)
+            model.toggleDate(1, HabitCalendarDay(today.minusDays(1), true, false), token)
+            advanceUntilIdle()
+            assertEquals(0, model.uiState.value.statistics?.totalCompleted)
+            val day = model.uiState.value.cards.single().recentDays.last()
+            model.toggleDate(1, day, token)
+            advanceUntilIdle()
+            model.toggleDate(1, day, token)
+            advanceUntilIdle()
+            assertEquals(1, model.uiState.value.statistics?.totalCompleted)
+        }
+    }
+
     @Test
     fun `save rejects blank habit name`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -111,11 +168,12 @@ class HabitViewModelTest {
 
     private suspend fun kotlinx.coroutines.test.TestScope.withModel(
         repository: HabitRepository,
+        clock: Clock = Clock.systemDefaultZone(),
         body: suspend (HabitViewModel) -> Unit,
     ) {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
-        val model = HabitViewModel(repository, dispatcher, testGenerationAccess())
+        val model = HabitViewModel(repository, dispatcher, testGenerationAccess(), clock)
         try {
             advanceUntilIdle()
             body(model)

@@ -36,7 +36,7 @@ internal fun PlanListItem(row: PlanListRow, enabled: Boolean, displayZone: ZoneI
                 Text(timeLabel(row, displayZone), style = MaterialTheme.typography.bodySmall)
                 Text(priorityLabel(plan.priority), style = MaterialTheme.typography.labelMedium)
                 if (plan.tagNames.isNotEmpty()) Text("标签：${plan.tagNames.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
-                if (plan.isRepeating) Text("重复系列 · 勾选完成将结束整个系列", style = MaterialTheme.typography.bodySmall)
+                if (plan.isRepeating) Text(planRepeatSummary(plan), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

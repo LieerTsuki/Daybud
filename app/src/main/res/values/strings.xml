@@ -2,4 +2,8 @@
     <string name="app_name">日子芽</string>
     <string name="notification_channel_todos">待办提醒</string>
     <string name="notification_channel_description">待办事项截止时间提醒</string>
+    <string name="widget_today">日子芽 · 今日计划</string>
+    <string name="widget_month">日子芽 · 计划月历</string>
+    <string name="widget_habits">日子芽 · 今日打卡</string>
+    <string name="widget_forest">日子芽 · 我的森林</string>
 </resources>

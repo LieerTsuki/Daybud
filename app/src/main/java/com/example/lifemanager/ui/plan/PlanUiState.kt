@@ -20,4 +20,8 @@ data class PlanUiState(
     val readError: String? = null,
     val message: String? = null,
     val displayZone: ZoneId = ZoneId.systemDefault(),
+    val today: java.time.LocalDate = java.time.LocalDate.now(displayZone),
+    val exceptions: Map<Long, List<com.example.lifemanager.domain.plan.PlanException>> = emptyMap(),
+    val skipped: List<PlanListRow> = emptyList(),
+    val todayPriorities: List<Long> = emptyList(),
 )

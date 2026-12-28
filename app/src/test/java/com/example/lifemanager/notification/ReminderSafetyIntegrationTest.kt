@@ -131,6 +131,10 @@ class ReminderSafetyIntegrationTest {
         assertEquals(DataGeneration(37), generations.current())
     }
 
+    private fun dueDayAlarm() = alarms.scheduledAlarms.single {
+        shadowOf(checkNotNull(it.operation)).savedIntent.getIntExtra(SubscriptionReminderReceiver.EXTRA_DAYS_BEFORE, -1) == 0
+    }
+
     private fun currentPayload(subscription: Subscription) = Intent()
         .setData(Uri.parse(ReminderKey.subscriptionData(subscription.id, 0, subscription.nextBillingDate)))
         .putExtra(SubscriptionReminderReceiver.EXTRA_SUBSCRIPTION_ID, subscription.id)
@@ -147,7 +151,7 @@ class ReminderSafetyIntegrationTest {
             nextBillingDate = LocalDate.of(2026, 10, 6), startDate = LocalDate.of(2026, 9, 6), createdAt = clock, updatedAt = clock)
         val current = value.copy(id = subscriptions.saveSubscription(value, setOf(1)))
         subscriptionScheduler.scheduleCurrent(current, setOf(1))
-        val old = alarms.scheduledAlarms.single().operation!!
+        val old = dueDayAlarm().operation!!
         val payload = Intent(shadowOf(old).savedIntent)
         clock = Instant.parse("2026-10-06T09:05:00Z")
         context.getSystemService(AlarmManager::class.java).cancel(old) // OS consumed the alarm, PI still exists.
@@ -157,8 +161,8 @@ class ReminderSafetyIntegrationTest {
                 { ReminderBroadcastRunner(coordinator, dispatcher) }, { calibrations++ }, { settings }), payload)
         } // Equivalent to declining the final confirmation: no generation/data change.
         reconcileSubscriptions()
-        assertEquals(1, alarms.scheduledAlarms.size)
-        val rearmed = alarms.scheduledAlarms.single()
+        assertEquals(2, alarms.scheduledAlarms.size)
+        val rearmed = dueDayAlarm()
         assertEquals(clock.toEpochMilli() + 1_000, rearmed.triggerAtTime)
         assertEquals(DataGeneration(37), ReminderGeneration.read(shadowOf(rearmed.operation!!).savedIntent))
         assertEquals(current.nextBillingDate.toString(), shadowOf(rearmed.operation!!).savedIntent.getStringExtra(SubscriptionReminderReceiver.EXTRA_DUE_DATE))
@@ -175,14 +179,14 @@ class ReminderSafetyIntegrationTest {
             nextBillingDate = LocalDate.of(2026, 10, 6), startDate = LocalDate.of(2026, 9, 6), createdAt = clock, updatedAt = clock)
         val current = value.copy(id = subscriptions.saveSubscription(value, setOf(1)))
         subscriptionScheduler.scheduleCurrent(current, setOf(1))
-        val old = alarms.scheduledAlarms.single().operation!!
+        val old = dueDayAlarm().operation!!
         context.getSystemService(AlarmManager::class.java).cancel(old)
         subscriptionScheduler.acknowledgeArrival(current.id, 0, current.nextBillingDate, DataGeneration(37))
         clock = Instant.parse("2026-10-06T09:05:00Z")
         RetryAlarmService.failNext = true
         assertFailsWith<IllegalStateException> { subscriptionScheduler.scheduleCurrent(current, setOf(1)) }
         subscriptionScheduler.scheduleCurrent(current, setOf(1))
-        val retry = alarms.scheduledAlarms.single()
+        val retry = dueDayAlarm()
         assertEquals(clock.toEpochMilli() + 1_000, retry.triggerAtTime)
         assertEquals(current.nextBillingDate.toString(), shadowOf(retry.operation!!).savedIntent.getStringExtra(SubscriptionReminderReceiver.EXTRA_DUE_DATE))
     }
@@ -196,7 +200,7 @@ class ReminderSafetyIntegrationTest {
             subscriptionScheduler.nowProvider = { clock }
             val current = dueSubscription(clock)
             subscriptionScheduler.scheduleCurrent(current, setOf(1))
-            val alarm = alarms.scheduledAlarms.single().operation!!
+            val alarm = dueDayAlarm().operation!!
             val payload = Intent(shadowOf(alarm).savedIntent)
             context.getSystemService(AlarmManager::class.java).cancel(alarm)
             clock = Instant.now()
@@ -214,7 +218,7 @@ class ReminderSafetyIntegrationTest {
             assertEquals(1, calibrations)
             failRead = false
             reconcileSubscriptions()
-            assertEquals(clock.toEpochMilli() + 1_000, alarms.scheduledAlarms.single().triggerAtTime)
+            assertEquals(clock.toEpochMilli() + 1_000, dueDayAlarm().triggerAtTime)
         } finally { java.util.TimeZone.setDefault(originalZone) }
     }
 
@@ -236,7 +240,7 @@ class ReminderSafetyIntegrationTest {
             scheduler.nowProvider = { clock }
             val current = dueSubscription(clock)
             scheduler.scheduleCurrent(current, setOf(1))
-            val alarm = alarms.scheduledAlarms.single().operation!!
+            val alarm = dueDayAlarm().operation!!
             val payload = Intent(shadowOf(alarm).savedIntent)
             context.getSystemService(AlarmManager::class.java).cancel(alarm)
             clock = Instant.now()
@@ -247,7 +251,7 @@ class ReminderSafetyIntegrationTest {
             assertEquals(0, notifications.size(), "Cancellation before posting must suppress delivery")
             cancelRead = false
             scheduler.scheduleCurrent(current, setOf(1))
-            assertEquals(clock.toEpochMilli() + 1_000, alarms.scheduledAlarms.single().triggerAtTime)
+            assertEquals(clock.toEpochMilli() + 1_000, dueDayAlarm().triggerAtTime)
             assertEquals(1, calibrations)
         } finally { java.util.TimeZone.setDefault(originalZone) }
     }
@@ -263,7 +267,7 @@ class ReminderSafetyIntegrationTest {
             subscriptionScheduler.nowProvider = { clock }
             val current = dueSubscription(clock)
             subscriptionScheduler.scheduleCurrent(current, setOf(1))
-            val old = alarms.scheduledAlarms.single().operation!!
+            val old = dueDayAlarm().operation!!
             val payload = Intent(shadowOf(old).savedIntent)
             context.getSystemService(AlarmManager::class.java).cancel(old)
             clock = Instant.now()
@@ -283,7 +287,7 @@ class ReminderSafetyIntegrationTest {
             val deadline = System.nanoTime() + 5_000_000_000L
             while (!entered.isCompleted && System.nanoTime() < deadline) { runCurrent(); Thread.sleep(5) }
             assertTrue(entered.isCompleted, "First delivery must pause after rearming and before posting")
-            val replacement = alarms.scheduledAlarms.single().operation!!
+            val replacement = dueDayAlarm().operation!!
             context.getSystemService(AlarmManager::class.java).cancel(replacement)
             val second = beginDelivery(receiver(), Intent(shadowOf(replacement).savedIntent))
             runCurrent()
@@ -291,8 +295,8 @@ class ReminderSafetyIntegrationTest {
             resume.complete(Unit)
             awaitDelivery(first); awaitDelivery(second)
             assertEquals(1, CountingSubscriptionNotifications.posts, "Already-running replacement cannot post the same occurrence again")
-            assertEquals(1, alarms.scheduledAlarms.size)
-            assertTrue(alarms.scheduledAlarms.single().triggerAtTime > clock.plusSeconds(86400).toEpochMilli())
+            assertEquals(2, alarms.scheduledAlarms.size)
+            assertTrue(dueDayAlarm().triggerAtTime > clock.plusSeconds(86400).toEpochMilli())
         } finally { java.util.TimeZone.setDefault(originalZone) }
     }
 
@@ -307,7 +311,7 @@ class ReminderSafetyIntegrationTest {
             subscriptionScheduler.nowProvider = { clock }
             val current = dueSubscription(clock)
             subscriptionScheduler.scheduleCurrent(current, setOf(1))
-            val old = Intent(shadowOf(alarms.scheduledAlarms.single().operation!!).savedIntent)
+            val old = Intent(shadowOf(dueDayAlarm().operation!!).savedIntent)
             val dispatcher = StandardTestDispatcher(testScheduler)
             fun receiver() = SubscriptionReminderReceiver({ subscriptions }, { subscriptionScheduler },
                 { ReminderBroadcastRunner(coordinator, dispatcher) }, { calibrations++ }, { settings })
@@ -317,7 +321,7 @@ class ReminderSafetyIntegrationTest {
             coordinator.withSession { session -> coordinator.withMaintenance(session) { generations.commit(session.generation) {} } }
             clock = LocalDate.now().atTime(8, 0).atZone(zone).toInstant()
             subscriptionScheduler.scheduleCurrent(current, setOf(1))
-            val restored = Intent(shadowOf(alarms.scheduledAlarms.single().operation!!).savedIntent)
+            val restored = Intent(shadowOf(dueDayAlarm().operation!!).savedIntent)
             assertEquals(DataGeneration(38), ReminderGeneration.read(restored))
             clock = Instant.now()
             deliver(receiver(), restored)
@@ -348,7 +352,7 @@ class ReminderSafetyIntegrationTest {
             scheduler.nowProvider = { clock }
             val current = dueSubscription(clock)
             scheduler.scheduleCurrent(current, setOf(1))
-            val old = alarms.scheduledAlarms.single().operation!!
+            val old = dueDayAlarm().operation!!
             val payload = Intent(shadowOf(old).savedIntent)
             context.getSystemService(AlarmManager::class.java).cancel(old)
             clock = Instant.now(); cancelFuture = true
@@ -360,7 +364,7 @@ class ReminderSafetyIntegrationTest {
             assertEquals(1, calibrations)
             cancelFuture = false
             scheduler.scheduleCurrent(current, setOf(1))
-            assertTrue(alarms.scheduledAlarms.single().triggerAtTime > clock.plusSeconds(86400).toEpochMilli())
+            assertTrue(dueDayAlarm().triggerAtTime > clock.plusSeconds(86400).toEpochMilli())
             deliver(receiver(), payload)
             assertEquals(1, CountingSubscriptionNotifications.posts)
         } finally { java.util.TimeZone.setDefault(originalZone) }

@@ -37,8 +37,11 @@ class SubscriptionReminderReconciliationTest {
     }
 
     @Test
-    fun `retired offset cannot preserve pending alarm`() {
-        assertFalse(SubscriptionReminderRules.shouldPreservePending(subscription, setOf(1, 7), 3, pending, now, zone))
+    fun `advance alarm remains pending only while selected`() {
+        val advance = pending.copy(triggerAt = Instant.parse("2026-10-07T01:00:00Z"))
+        val localNow = Instant.parse("2026-10-07T01:05:00Z")
+        assertTrue(SubscriptionReminderRules.shouldPreservePending(subscription, setOf(1, 3), 3, advance, localNow, zone))
+        assertFalse(SubscriptionReminderRules.shouldPreservePending(subscription, setOf(1, 7), 3, advance, localNow, zone))
     }
 
     @Test

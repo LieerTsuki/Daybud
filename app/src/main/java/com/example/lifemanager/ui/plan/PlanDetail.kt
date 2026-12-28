@@ -28,7 +28,11 @@ fun PlanDetail(state: PlanEditorState, model: PlanEditorViewModel) {
                 item { PlanSection("重复") { Text(planRepeatSummary(plan), style = MaterialTheme.typography.bodyLarge) } }
                 item { Button({ model.beginEdit(stamp) }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("编辑计划") } }
                 item { OutlinedButton({ model.setCompleted(!plan.isCompleted, stamp) }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(if (plan.isCompleted) "撤销完成" else "勾选完成")
+                    Text(when {
+                        plan.isCompleted -> "撤销完成"
+                        plan.isRepeating -> "完成整个系列"
+                        else -> "勾选完成"
+                    })
                 } }
                 item { TextButton({ model.requestDelete(stamp) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("删除计划", color = MaterialTheme.colorScheme.error) } }
             }

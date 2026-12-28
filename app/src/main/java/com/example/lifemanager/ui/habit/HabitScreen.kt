@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +25,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,7 +37,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +56,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import com.example.lifemanager.domain.model.HabitFrequencyType
 import com.example.lifemanager.domain.model.TreeSpecies
 import java.time.DayOfWeek
@@ -61,6 +71,24 @@ import java.time.YearMonth
 
 @Composable
 fun HabitScreen(viewModel: HabitViewModel = hiltViewModel()) {
+    val owner = LocalLifecycleOwner.current
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(owner, viewModel, haptics) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch {
+                viewModel.completedActions.collect { token ->
+                    val current = viewModel.uiState.value
+                    if (current.generation == token && current.isAvailable && !current.isMaintaining) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                }
+            }
+            while (isActive) {
+                viewModel.refreshTime()
+                delay(60_000)
+            }
+        }
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val renderedGeneration = state.generation
     val editorGeneration = state.editor.generation
@@ -70,6 +98,7 @@ fun HabitScreen(viewModel: HabitViewModel = hiltViewModel()) {
         onOpenEditor = { viewModel.openEditor(it, renderedGeneration) },
         onCloseEditor = { viewModel.closeEditor(editorGeneration) },
         onToggleToday = { viewModel.toggleToday(it, renderedGeneration) },
+        onToggleDate = { id, day -> viewModel.toggleDate(id, day, renderedGeneration) },
         onSelectStatsHabit = viewModel::selectStatsHabit,
         onPreviousMonth = viewModel::previousMonth,
         onNextMonth = viewModel::nextMonth,
@@ -95,6 +124,7 @@ private fun HabitContent(
     onOpenEditor: (com.example.lifemanager.domain.model.Habit?) -> Unit,
     onCloseEditor: () -> Unit,
     onToggleToday: (Long) -> Unit,
+    onToggleDate: (Long, HabitCalendarDay) -> Unit,
     onSelectStatsHabit: (Long) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -110,12 +140,23 @@ private fun HabitContent(
     onSave: () -> Unit,
     onDelete: (Long) -> Unit,
 ) {
+    val canWrite = state.isAvailable && !state.isMaintaining && !state.isWorking && !state.editor.isSaving
+    val today = state.localTime.toLocalDate()
+    var pending by remember(state.generation, canWrite, today) {
+        mutableStateOf<Pair<Long, HabitCalendarDay>?>(null)
+    }
+    val chooseDay: (Long, HabitCalendarDay) -> Unit = { id, day -> pending = id to day }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("打卡") }) },
-        floatingActionButton = {
-            if (state.selectedTab == HabitTab.TASKS && state.isAvailable && !state.isMaintaining && !state.isWorking) {
-                FloatingActionButton(onClick = { onOpenEditor(null) }, modifier = Modifier.semantics { contentDescription = "添加习惯" }) { Text("新增") }
-            }
+        topBar = {
+            TopAppBar(title = { Text("打卡") }, actions = {
+                if (state.selectedTab == HabitTab.TASKS && canWrite) {
+                    Button(onClick = { onOpenEditor(null) },
+                        modifier = Modifier.padding(end = 12.dp).heightIn(min = 48.dp)
+                            .semantics { contentDescription = "添加习惯" }) {
+                        Text("新增")
+                    }
+                }
+            })
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -137,17 +178,40 @@ private fun HabitContent(
                 )
             }
             when (state.selectedTab) {
-                HabitTab.TASKS -> HabitTaskList(state.cards, state.isAvailable && !state.isMaintaining && !state.isWorking, onOpenEditor, onToggleToday)
+                HabitTab.TASKS -> HabitTaskList(state.cards, canWrite, onOpenEditor, onToggleToday, chooseDay)
                 HabitTab.STATS -> HabitStats(
                     state = state,
                     onSelectHabit = onSelectStatsHabit,
                     onPreviousMonth = onPreviousMonth,
                     onNextMonth = onNextMonth,
+                    canWrite = canWrite,
+                    onChooseDay = chooseDay,
                     onWaterTree = onWaterTree,
                     onPlantTree = onPlantTree,
                 )
             }
         }
+    }
+    pending?.let { (id, day) ->
+        val habit = state.habits.firstOrNull { it.id == id } ?: return@let
+        val action = when {
+            day.isCompleted -> "撤销"
+            day.date == today -> "打卡"
+            else -> "补卡"
+        }
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("${habit.name} · $action") },
+            text = {
+                val consequence = if (day.isCompleted) "将收回这次打卡的水滴。如果已用于浇水，原树会退回一次成长。"
+                    else "将获得 1 滴水，可在森林里手动浇给这个习惯的树。"
+                Text("${displayDate(day.date)}\n$consequence")
+            },
+            confirmButton = {
+                TextButton(onClick = { pending = null; onToggleDate(id, day) }, enabled = canWrite) { Text("确认$action") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("取消") } },
+        )
     }
     if (state.editor.isOpen) {
         HabitEditorDialog(
@@ -173,6 +237,7 @@ private fun HabitTaskList(
     canWrite: Boolean,
     onOpenEditor: (com.example.lifemanager.domain.model.Habit) -> Unit,
     onToggleToday: (Long) -> Unit,
+    onChooseDay: (Long, HabitCalendarDay) -> Unit,
 ) {
     if (cards.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -185,6 +250,10 @@ private fun HabitTaskList(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            Text("最近七天 · 点日期补卡或撤销", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         items(cards, key = { it.habit.id }) { card ->
             Card(onClick = { onOpenEditor(card.habit) }, enabled = canWrite) {
                 Row(
@@ -200,7 +269,8 @@ private fun HabitTaskList(
                         Text("当前连续 ${card.currentStreak} 次 · ${card.progress.completed}/${card.progress.target}")
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                WeekHabitView(card, canWrite, onChooseDay)
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     Text("${(card.tree?.species ?: TreeSpecies.fromHabit(card.habit)).label} · ${growthLabel(card.tree?.wateringCount ?: 0)} · ${card.tree?.wateringCount ?: 0}/20",
                         modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
@@ -224,6 +294,8 @@ private fun HabitStats(
     onSelectHabit: (Long) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    canWrite: Boolean,
+    onChooseDay: (Long, HabitCalendarDay) -> Unit,
     onWaterTree: (Long) -> Unit,
     onPlantTree: (Long) -> Unit,
 ) {
@@ -261,12 +333,40 @@ private fun HabitStats(
                 }
             }
         }
+        val trees = state.forest.trees.filter { it.habitId == statistics.habit.id }.sortedBy { it.id }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("成长档案", style = MaterialTheme.typography.titleMedium)
+                    Text("累计打卡 ${statistics.totalCompleted} 天")
+                    statistics.firstCompleted?.let { Text("首次打卡  ${displayDate(it)}") }
+                    statistics.lastCompleted?.let { Text("最近打卡  ${displayDate(it)}") }
+                    Text("浇水 ${trees.sumOf { it.wateringCount }} 次 · 已长成 ${trees.count { it.isMature }} 棵")
+                    Text("可用水滴 ${state.forest.availableDrops[statistics.habit.id] ?: 0} 滴")
+                    GrowthChart(statistics, state.localTime.toLocalDate(), trees)
+                    if (trees.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(trees.size, key = { trees[it].id }) { index ->
+                            val tree = trees[index]
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                TreeIllustration(tree.species, tree.wateringCount, Modifier.size(60.dp))
+                                Text("第${index + 1}棵 · ${tree.species.label}", style = MaterialTheme.typography.labelLarge)
+                                Text("${growthLabel(tree.wateringCount)} · ${tree.wateringCount}/20", style = MaterialTheme.typography.bodySmall)
+                                Text("${displayDate(tree.plantedAt)} 种下", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item {
             MonthCalendar(
+                today = state.localTime.toLocalDate(),
+                canWrite = canWrite,
                 month = state.visibleMonth,
                 days = statistics.calendarDays,
                 onPrevious = onPreviousMonth,
                 onNext = onNextMonth,
+                onChooseDay = { onChooseDay(statistics.habit.id, it) },
             )
         }
     }
@@ -274,13 +374,17 @@ private fun HabitStats(
 
 @Composable
 private fun MonthCalendar(
+    today: LocalDate,
+    canWrite: Boolean,
     month: YearMonth,
     days: List<HabitCalendarDay>,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onChooseDay: (HabitCalendarDay) -> Unit,
 ) {
     Card {
         Column(Modifier.padding(16.dp)) {
+            Text("点日期补卡或撤销", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onPrevious) { Text("上月") }
                 Text("${month.year}年${month.monthValue}月", modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
@@ -295,7 +399,8 @@ private fun MonthCalendar(
             (blanks + days).chunked(7).forEach { week ->
                 Row(Modifier.fillMaxWidth()) {
                     week.forEach { day ->
-                        if (day == null) Spacer(Modifier.weight(1f).height(44.dp)) else CalendarDay(day)
+                        if (day == null) Spacer(Modifier.weight(1f).height(44.dp))
+                        else CalendarDay(day, today, canWrite, onChooseDay)
                     }
                     repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(44.dp)) }
                 }
@@ -305,22 +410,50 @@ private fun MonthCalendar(
 }
 
 @Composable
-private fun RowScope.CalendarDay(day: HabitCalendarDay) {
+private fun RowScope.CalendarDay(
+    day: HabitCalendarDay, today: LocalDate, canWrite: Boolean, onChooseDay: (HabitCalendarDay) -> Unit,
+    habitName: String? = null,
+) {
+    val eligible = day.isExpected && day.date <= today
     val background = when {
         day.isCompleted -> MaterialTheme.colorScheme.primary
-        day.isExpected -> MaterialTheme.colorScheme.secondaryContainer
+        eligible -> MaterialTheme.colorScheme.secondaryContainer
         else -> Color.Transparent
     }
     val foreground = when {
         day.isCompleted -> MaterialTheme.colorScheme.onPrimary
-        day.isExpected -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onSurface
+        eligible -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val label = "${displayDate(day.date)}，${if (day.isCompleted) "已打卡" else if (day.isExpected) "应打卡，未完成" else "非打卡日"}"
-    Box(
-        modifier = Modifier.weight(1f).height(44.dp).padding(3.dp).background(background).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) { Text(day.date.dayOfMonth.toString(), color = foreground, textAlign = TextAlign.Center) }
+    val status = when {
+        day.isCompleted -> "已打卡"
+        day.date > today -> "尚未到达"
+        day.isExpected -> "应打卡，未完成"
+        else -> "非打卡日"
+    }
+    val label = (habitName?.let { "$it，" } ?: "") + "${displayDate(day.date)}，$status"
+    Column(
+        modifier = Modifier.weight(1f)
+            .clickable(enabled = canWrite && day.date <= today && (eligible || day.isCompleted), role = Role.Button) { onChooseDay(day) }
+            .padding(2.dp).background(background, RoundedCornerShape(10.dp)).padding(vertical = 6.dp)
+            .semantics { contentDescription = label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (habitName != null) {
+            val weekday = "一二三四五六日"[day.date.dayOfWeek.value - 1].toString()
+            Text(if (day.date == today) "今" else weekday, color = foreground, style = MaterialTheme.typography.labelSmall)
+        }
+        Text(day.date.dayOfMonth.toString(), color = foreground, textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+
+@Composable
+private fun WeekHabitView(card: HabitCard, canWrite: Boolean, onChooseDay: (Long, HabitCalendarDay) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        card.recentDays.forEach { day ->
+            CalendarDay(day, card.recentDays.last().date, canWrite, { onChooseDay(card.habit.id, it) }, card.habit.name)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

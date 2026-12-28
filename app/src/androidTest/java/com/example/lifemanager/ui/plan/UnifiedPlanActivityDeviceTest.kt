@@ -136,6 +136,66 @@ class UnifiedPlanActivityDeviceTest {
         assertTrue(ownedRows(title).isEmpty(), "Only the test-owned plan must be removed")
     }
 
+    @Test fun todayOpensLocalReportsAndSwitchesPeriods() {
+        ready()
+        compose.onNodeWithText("今天").performClick()
+        val button = hasText("生活回顾 · 周报 / 月报 / 年度")
+        waitFor { plans().uiState.value.isAvailable && !plans().uiState.value.isLoading }
+        scrollTo(button)
+        compose.onNode(button).performClick()
+        compose.onNodeWithText("月报").performClick()
+        compose.onNodeWithText("年度").performClick()
+        compose.onNodeWithText("上一期").performClick()
+        val lastYear = plans().uiState.value.today.year - 1
+        waitFor { compose.onAllNodes(hasText("$lastYear-01-01 — $lastYear-12-31")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("关闭").performClick()
+    }
+
+    @Test fun quickAddFinishOneDayAndReopenThatOccurrence() {
+        val title = "按次完成-${UUID.randomUUID()}"
+        try {
+            ready()
+            val day = plans().uiState.value.today
+            compose.onNodeWithContentDescription("快速添加").performClick()
+            compose.onNodeWithContentDescription("一句话计划").performTextReplacement("每天 $title")
+            compose.onNodeWithText("核对计划").performClick()
+            awaitEditor()
+            assertEquals(title, editor().uiState.value.draft?.title)
+            scrollTo(hasContentDescription("单项计划提醒"))
+            compose.onNodeWithContentDescription("单项计划提醒").assertIsOn().performClick()
+            waitFor { editor().uiState.value.draft?.reminderEnabled == false }
+            clickAction("保存计划")
+            awaitDetail(title)
+            val series = editor().uiState.value.detail!!.id
+            returnToList()
+            waitFor { plans().uiState.value.rows.any { it.plan.id == series } }
+            scrollTo(hasContentDescription("完成：$title"))
+            compose.onNodeWithContentDescription("完成：$title").performClick()
+            compose.onNodeWithText("仅完成本次").performClick()
+            waitFor {
+                val state = plans().uiState.value
+                state.pendingIds.isEmpty() && state.rows.any { it.plan.parentId == series && it.plan.isCompleted } &&
+                    state.rows.any { it.plan.id == series && it.occurrence?.occurrenceDate == day.plusDays(1) }
+            }
+            val records = ownedRows(title)
+            assertEquals(2, records.size)
+            assertEquals(day.toEpochDay(), records.single { it.isCompleted }.allDayStartDate)
+            waitFor {
+                val current = calendar().uiState.value.days[day].orEmpty().filter { it.plan.title == title }
+                current.size == 1 && current.single().plan.isCompleted
+            }
+            scrollTo(hasText("今天"))
+            compose.onNodeWithText("今天").performClick()
+            val undo = hasContentDescription("安排 · 撤销完成 $title")
+            waitFor { compose.onAllNodes(undo).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(undo).performClick()
+            waitFor { plans().uiState.value.rows.count { it.plan.title == title && !it.plan.isCompleted } == 2 }
+            assertTrue(ownedRows(title).none { it.isCompleted })
+        } finally {
+            cleanup(title)
+        }
+    }
+
     @Test fun realPlanUiKeepsIdentityThroughDateCompletionAndInlineMonthDetails() {
         val title = "F设备闭环-${UUID.randomUUID()}"
         var failure: Throwable? = null

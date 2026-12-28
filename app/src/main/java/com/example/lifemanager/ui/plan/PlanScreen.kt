@@ -39,6 +39,11 @@ fun PlanScreen(viewModel: PlanViewModel, onNew: ((DataGeneration?) -> Unit)? = n
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Delegated state getters are live. Old UI actions must not borrow a replacement's token.
     val renderedGeneration = state.generation
+    val renderedRows = state.rows
+    var choice by remember(renderedGeneration) { mutableStateOf<PlanListRow?>(null) }
+    choice?.let { row ->
+        OccurrenceDialog(row, state, viewModel, onOpen) { choice = null }
+    }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -46,9 +51,23 @@ fun PlanScreen(viewModel: PlanViewModel, onNew: ((DataGeneration?) -> Unit)? = n
         }
     }
     PlanScreen(state, { viewModel.onFilterChanged(it, renderedGeneration) },
-        { id, completed -> viewModel.setCompleted(id, completed, renderedGeneration) },
+        { id, completed ->
+            val row = renderedRows.find { it.plan.id == id }
+            if (completed && row?.plan?.isRepeating == true) choice = row
+            else viewModel.setCompleted(id, completed, renderedGeneration)
+        },
         viewModel::retryRead, { viewModel.retryReminders(it, renderedGeneration) }, viewModel::dismissMessage, state.displayZone,
-        onNew?.let { action -> { action(renderedGeneration) } }, onOpen?.let { action -> { id -> action(id, renderedGeneration) } }, canNavigate, extraContent,
+        onNew?.let { action -> { action(renderedGeneration) } }, onOpen?.let { action -> { id -> action(id, renderedGeneration) } }, canNavigate, {
+            extraContent()
+            state.skipped.filter { skipped -> renderedRows.any { it.plan == skipped.plan } }.forEach { row ->
+                item(key = "skip-${row.plan.id}-${row.occurrence?.occurrenceDate}") {
+                    TextButton({ viewModel.changeOccurrence(row, OccurrenceAction.RESTORE, renderedGeneration) },
+                        enabled = canNavigate && row.plan.id !in state.pendingIds && row.plan.id !in state.reminderFailures) {
+                        Text("撤销跳过 · ${row.occurrence?.occurrenceDate} ${row.plan.title}")
+                    }
+                }
+            }
+        },
         onNewInQuadrant?.let { action -> { priority -> action(priority, renderedGeneration) } })
 }
 
@@ -60,9 +79,12 @@ fun PlanScreen(state: PlanUiState, onFilterChanged: (PlanFilter) -> Unit,
     canNavigate: Boolean = true, extraContent: LazyListScope.() -> Unit = {},
     onNewInQuadrant: ((TodoPriority) -> Unit)? = null) {
     val enabled = state.isAvailable && !state.isMaintaining
+    val compact = com.example.lifemanager.ui.theme.LocalAppearance.current?.compact == true
+    val columns = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840) 4 else 2
     Surface(color = MaterialTheme.colorScheme.background) {
         LazyColumn(modifier = Modifier.fillMaxSize(), state = rememberLazyListState(),
-            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            contentPadding = PaddingValues(if (compact) 10.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
             item(key = "header") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -99,7 +121,7 @@ fun PlanScreen(state: PlanUiState, onFilterChanged: (PlanFilter) -> Unit,
                 CircularProgressIndicator(Modifier.semantics { contentDescription = "正在读取计划" })
             }
             val quadrants = listOf(TodoPriority.HIGH, TodoPriority.MEDIUM, TodoPriority.LOW, TodoPriority.NONE)
-            quadrants.chunked(2).forEachIndexed { index, pair ->
+            quadrants.chunked(columns).forEachIndexed { index, pair ->
                 item(key = "quadrant-row-$index") {
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { priority ->
@@ -127,7 +149,9 @@ private fun QuadrantCard(priority: TodoPriority, rows: List<PlanListRow>, state:
     Card(modifier.testTag("plan-quadrant-${priority.name}"), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 224.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val compact = com.example.lifemanager.ui.theme.LocalAppearance.current?.compact == true
+        Column(Modifier.fillMaxWidth().heightIn(min = if (compact) 132.dp else 224.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp)) {
             Surface(color = palette.container, contentColor = palette.content, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(priorityLabel(priority), style = MaterialTheme.typography.titleSmall)
@@ -138,7 +162,7 @@ private fun QuadrantCard(priority: TodoPriority, rows: List<PlanListRow>, state:
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
                     contentDescription = "添加计划：${priorityLabel(priority)}"
                 }) { Text("＋ 添加计划") }
-            if (active.isEmpty() && state.isAvailable && !state.isLoading) {
+            if (!compact && active.isEmpty() && state.isAvailable && !state.isLoading) {
                 Text(if (state.filter.query.isBlank()) "留一点空间，开始新计划" else "没有匹配的计划",
                     Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -169,7 +193,7 @@ private fun QuadrantEntry(row: PlanListRow, enabled: Boolean, zone: ZoneId,
             textDecoration = if (plan.isCompleted) TextDecoration.LineThrough else null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onOpen != null) Modifier.clickable(
                 enabled = enabled, onClickLabel = "打开计划详情") { onOpen(plan.id) } else Modifier).padding(top = 8.dp))
-        if (plan.isRepeating) Text("重复系列 · 勾选完成将结束整个系列",
+        if (plan.isRepeating) Text(if (plan.isCompleted) "系列已完成" else "重复计划 · 可选本次或整个系列",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (plan.isScheduled) timeLabel(row, zone) else "未设日期", Modifier.weight(1f),

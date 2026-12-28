@@ -9,7 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 
-data class PlanWriteReceipt(val planId: Long, val generation: DataGeneration) {
+data class PlanWriteReceipt(val planId: Long, val generation: DataGeneration, val seriesId: Long? = null) {
     init { require(planId > 0) { "A committed receipt requires a persisted identity" } }
 }
 sealed interface PlanReminderUpdate {
@@ -73,7 +73,17 @@ class PlanUseCases(private val repository: PlanRepository, private val maintenan
         throw committedCancellation(receipt, error)
     }
 
-    private suspend fun write(expected: DataGeneration, onCommitted: suspend (PlanWriteReceipt) -> Unit, mutation: suspend () -> Long): PlanWriteResult {
+    suspend fun changeOccurrence(series: Plan, date: java.time.LocalDate, action: OccurrenceAction,
+        expected: DataGeneration, onCommitted: suspend (PlanWriteReceipt) -> Unit): PlanWriteResult {
+        val snapshot = series.ownedEditSnapshot()
+        return write(expected, onCommitted, series.id) {
+            check(repository is OccurrenceRepository)
+            repository.changeOccurrence(snapshot, date, action, expected)
+        }
+    }
+
+    private suspend fun write(expected: DataGeneration, onCommitted: suspend (PlanWriteReceipt) -> Unit,
+        seriesId: Long? = null, mutation: suspend () -> Long): PlanWriteResult {
         // Keep the receipt outside every cancellable scope: maintenance's withContext can
         // replace an inner cancellation exception with the already-recorded Job cancel cause.
         var committed: PlanWriteReceipt? = null
@@ -86,7 +96,7 @@ class PlanUseCases(private val repository: PlanRepository, private val maintenan
                         // Room runs its body under the original cancellable writer. Only commit/return
                         // and the short state handoff survive cancellation after a successful body.
                         withContext(NonCancellable + PlanWriteCancellation(writer)) {
-                            val receipt = PlanWriteReceipt(mutation(), expected).also { committed = it }
+                            val receipt = PlanWriteReceipt(mutation(), expected, seriesId).also { committed = it }
                             onCommitted(receipt)
                         }
                     } catch (error: CancellationException) {
@@ -111,7 +121,16 @@ class PlanUseCases(private val repository: PlanRepository, private val maintenan
     private suspend fun reconcile(receipt: PlanWriteReceipt): PlanWriteResult {
         val update = try {
             currentCoroutineContext().ensureActive()
-            reminders.reconcile(receipt.planId, receipt.generation)
+            var failure: Exception? = null
+            for (id in listOfNotNull(receipt.seriesId, receipt.planId).distinct()) {
+                try {
+                    reminders.reconcile(id, receipt.generation)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    failure = error
+                }
+            }
+            failure?.let { throw it }
             PlanReminderUpdate.Applied
         } catch (error: CancellationException) {
             throw PlanCommittedCancellationException(receipt, error)

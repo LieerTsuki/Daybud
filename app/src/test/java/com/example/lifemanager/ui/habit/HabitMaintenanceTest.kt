@@ -163,6 +163,7 @@ class HabitMaintenanceTest {
         model.openEditor(old, token)
         model.deleteHabit(old.id, token)
         model.toggleToday(old.id, token)
+        model.toggleDate(old.id, HabitCalendarDay(LocalDate.now(), true, false), token)
         advanceUntilIdle()
         assertFalse(model.uiState.value.editor.isOpen)
         assertEquals(0, repo.deletes)

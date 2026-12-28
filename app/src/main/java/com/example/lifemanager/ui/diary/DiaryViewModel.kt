@@ -18,18 +18,31 @@ import kotlinx.coroutines.sync.withLock
 data class DiaryStamp(val generation:DataGeneration?=null,val session:Long=0,val revision:Long=0)
 data class DiaryPickerTicket(val stamp:DiaryStamp,val draftId:String)
 enum class DiarySaveStatus { SAVED, SAVING, UNSAVED, FAILED }
+enum class DiarySection(val label: String) { LIST("列表"), CALENDAR("日历"), ALBUM("相册"), STATS("统计") }
 data class DiaryUiState(
     val stamp:DiaryStamp=DiaryStamp(),val entries:List<DiaryEntry> = emptyList(),val drafts:List<DiaryDraft> = emptyList(),
     val draft:DiaryDraft?=null,val detail:DiaryEntry?=null,val saveStatus:DiarySaveStatus=DiarySaveStatus.SAVED,
     val busy:Boolean=false,val maintaining:Boolean=false,val loading:Boolean=true,val readFailed:Boolean=false,val error:String?=null,
-    val calendar:Boolean=false,val month:YearMonth=YearMonth.now(),val selectedDate:LocalDate?=null,
+    val section:DiarySection=DiarySection.LIST,val month:YearMonth=YearMonth.now(),val selectedDate:LocalDate?=null,
+    val query:String="",val pdfStatus:String?=null,
     val today:LocalDate=LocalDate.now(),val memoryId:Long?=null,val confirmDelete:Boolean=false,val confirmDiscard:Boolean=false,
     val importProgress:String?=null,
 ) {
     val statistics get()=DiaryRules.statistics(entries,today)
     val memories get()=DiaryRules.onThisDay(entries,today)
     val memory get()=memories.find { it.id==memoryId }
-    val visibleEntries get()=if(calendar && selectedDate!=null)entries.filter { it.date==selectedDate }else entries
+    val calendar get()=section==DiarySection.CALENDAR
+    val visibleEntries: List<DiaryEntry> get() {
+        val keyword = query.trim()
+        return when (section) {
+            DiarySection.CALENDAR -> entries.filter { YearMonth.from(it.date)==month && (selectedDate==null || it.date==selectedDate) }
+            DiarySection.STATS -> entries.filter { YearMonth.from(it.date)==month }
+            DiarySection.ALBUM -> entries.filter { it.media.isNotEmpty() }
+            DiarySection.LIST -> if (keyword.isEmpty()) entries else entries.filter {
+                it.title.contains(keyword, ignoreCase=true) || it.body.contains(keyword, ignoreCase=true)
+            }
+        }
+    }
 }
 
 class DiaryViewModel(
@@ -44,6 +57,7 @@ class DiaryViewModel(
     private var debounce:Job?=null
     private var maximum:Job?=null
     private var pendingPicker:DiaryPickerTicket?=null
+    private var pendingPdf: Pair<DiaryStamp, YearMonth>? = null
     private val pins=mutableMapOf<String,Closeable>()
     private var observer:Job?=null
     init { retryRead() }
@@ -78,7 +92,7 @@ class DiaryViewModel(
     private fun invalidate(generation:DataGeneration) {
         cancelTimers();dirty=false;releasePins()
         state.value=DiaryUiState(stamp=DiaryStamp(generation,++sequence),today=LocalDate.now(clock),month=state.value.month,
-            calendar=state.value.calendar,selectedDate=state.value.selectedDate,error=if(state.value.draft!=null)"数据已更换，请从草稿重新打开"else null)
+            section=state.value.section,error=if(state.value.draft!=null)"数据已更换，请从草稿重新打开"else null)
     }
     private fun matches(stamp:DiaryStamp,exact:Boolean=false)=stamp.generation!=null && state.value.stamp.let {
         it.generation==stamp.generation && it.session==stamp.session && (!exact || it.revision==stamp.revision)
@@ -120,6 +134,14 @@ class DiaryViewModel(
     }
     fun changeTitle(value:String,stamp:DiaryStamp)=change(stamp) { it.copy(title=value) }
     fun changeBody(value:String,stamp:DiaryStamp)=change(stamp) { it.copy(body=value) }
+    fun appendText(value: String, stamp: DiaryStamp, todayOnly: Boolean = false) {
+        if (value.isBlank() || !allowed(stamp, exact=true)) return
+        if (todayOnly && state.value.draft?.date != LocalDate.now(clock)) return
+        change(stamp) { draft ->
+            val separator = if (draft.body.isEmpty()) "" else "\n\n"
+            draft.copy(body = draft.body + separator + value)
+        }
+    }
     fun changeMood(value:DiaryMood?,stamp:DiaryStamp)=change(stamp) { it.copy(mood=value) }
     fun changeDate(value:LocalDate,stamp:DiaryStamp) {
         if(value.isAfter(LocalDate.now(clock)))return
@@ -264,9 +286,60 @@ class DiaryViewModel(
             current.copy(today=today,memoryId=DiaryRules.onThisDay(current.entries,today).randomOrNull()?.id)
         }
     }
-    fun toggleCalendar(value:Boolean,stamp:DiaryStamp) { if(allowed(stamp))state.update { it.copy(calendar=value) } }
-    fun changeMonth(delta:Long,stamp:DiaryStamp) { if(allowed(stamp))state.update { it.copy(month=it.month.plusMonths(delta)) } }
-    fun selectDate(date:LocalDate,stamp:DiaryStamp) { if(allowed(stamp))state.update { it.copy(selectedDate=date) } }
+    fun showSection(section: DiarySection, stamp: DiaryStamp) {
+        if (allowed(stamp)) state.update { it.copy(section=section, selectedDate=null) }
+    }
+    fun openMonth(month: YearMonth, stamp: DiaryStamp) {
+        if (allowed(stamp)) state.update {
+            it.copy(section=DiarySection.CALENDAR, month=month, selectedDate=null, pdfStatus=null)
+        }
+    }
+    fun search(query: String, stamp: DiaryStamp) {
+        if (allowed(stamp)) state.update { it.copy(query=query) }
+    }
+    fun beginPdf(stamp: DiaryStamp): String? {
+        val current = state.value
+        if (!allowed(stamp, true) || pendingPdf != null || current.readFailed || current.loading) return null
+        if (current.entries.none { YearMonth.from(it.date) == current.month }) return null
+        pendingPdf = stamp to current.month
+        state.update { it.copy(pdfStatus=null) }
+        return "Daybud-${current.month}.pdf"
+    }
+    fun finishPdf(write: ((YearMonth, List<DiaryEntry>) -> Unit)?) {
+        val (stamp, month) = pendingPdf ?: return
+        pendingPdf = null
+        if (write == null || !allowed(stamp, true) || state.value.month != month) return
+        val token = checkNotNull(stamp.generation)
+        state.update { it.copy(busy=true, pdfStatus="正在生成 PDF…") }
+        viewModelScope.launch {
+            try {
+                access.run(token) {
+                    withContext(dispatcher) {
+                        val entries = repository.readContent().entries.filter { YearMonth.from(it.date) == month }
+                        check(entries.isNotEmpty())
+                        write(month, DiaryRules.ordered(entries).asReversed())
+                    }
+                    if (matches(stamp)) state.update { it.copy(pdfStatus="$month 的文字版 PDF 已导出") }
+                }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (matches(stamp)) state.update { it.copy(pdfStatus=null, error="导出失败，请检查保存位置和可用空间") }
+            } finally {
+                if (matches(stamp)) state.update { it.copy(busy=false) }
+            }
+        }
+    }
+    fun changeMonth(delta:Long,stamp:DiaryStamp) {
+        if(allowed(stamp)) state.update { current ->
+            // A selected civil date belongs to the previous month. Keeping it would
+            // make the calendar display a misleading empty filter after navigation.
+            current.copy(month=current.month.plusMonths(delta), selectedDate=null, pdfStatus=null)
+        }
+    }
+    fun selectDate(date:LocalDate,stamp:DiaryStamp) {
+        if (allowed(stamp) && YearMonth.from(date)==state.value.month)
+            state.update { it.copy(selectedDate=date.takeUnless { day -> day==it.selectedDate }) }
+    }
     fun anotherMemory(stamp:DiaryStamp) { if(allowed(stamp))state.update { current->current.copy(memoryId=current.memories.filterNot { it.id==current.memoryId }.randomOrNull()?.id ?: current.memoryId) } }
     fun dismissError(stamp:DiaryStamp) { if(matches(stamp))state.update { it.copy(error=null) } }
     private fun releasePins() { pins.values.forEach { it.close() };pins.clear() }

@@ -104,7 +104,7 @@ class PlanQuadrantBoardTest {
         compose.onNode(checkbox).performClick()
         assertEquals(9L to false,undone)
     }
-    @Test fun `repeating plan warns that checkbox completes the entire series`() {
+    @Test fun `repeating plan explains completion scope`() {
         val plan=Plan(id=11,title="每天阅读",priority=TodoPriority.HIGH,timeMode=PlanTimeMode.ALL_DAY,
             allDayStartDate=java.time.LocalDate.of(2026,10,16),allDayEndDate=java.time.LocalDate.of(2026,10,16),
             repeatRule=com.example.lifemanager.domain.model.ScheduleRepeatRule.DAILY,
@@ -112,7 +112,7 @@ class PlanQuadrantBoardTest {
         compose.setContent { LifeManagerTheme { Box(Modifier.size(320.dp,640.dp)) {
             PlanScreen(PlanUiState(rows=listOf(PlanListRow(plan)),isAvailable=true,isLoading=false),{},{_,_->},{},{},{})
         } } }
-        scroll(hasText("重复系列 · 勾选完成将结束整个系列"))
-        compose.onNodeWithText("重复系列 · 勾选完成将结束整个系列").assertIsDisplayed()
+        scroll(hasText("重复计划 · 可选本次或整个系列"))
+        compose.onNodeWithText("重复计划 · 可选本次或整个系列").assertIsDisplayed()
     }
 }

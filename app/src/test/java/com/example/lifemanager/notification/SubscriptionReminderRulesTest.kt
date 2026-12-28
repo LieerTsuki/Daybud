@@ -75,8 +75,22 @@ class SubscriptionReminderRulesTest {
             Instant.parse("2026-10-01T00:00:00Z"), shanghai))
     }
 
-    @Test fun `retired and unsupported offsets have no new alarm`() {
-        for (days in listOf(-1, 1, 2, 3, 7, 10)) {
+    @Test fun selectedAdvanceOffsetsTriggerAtNineAndRejectDeselectedBroadcasts() {
+        val due = LocalDate.parse("2026-10-10")
+        val value = subscription("2026-10-10")
+        for ((days, date) in mapOf(1 to "09", 3 to "07", 7 to "03")) {
+            val trigger = Instant.parse("2026-10-${date}T01:00:00Z")
+            val occurrence = assertNotNull(SubscriptionReminderRules.nextReminder(value, days,
+                Instant.parse("2026-10-01T00:00:00Z"), shanghai))
+            assertEquals(due, occurrence.dueDate)
+            assertEquals(trigger, occurrence.triggerAt)
+            assertTrue(SubscriptionReminderRules.matchesCurrentReminder(value, setOf(days), days, due, trigger, shanghai))
+            assertFalse(SubscriptionReminderRules.matchesCurrentReminder(value, emptySet(), days, due, trigger, shanghai))
+        }
+    }
+
+    @Test fun `unsupported offsets have no new alarm`() {
+        for (days in listOf(-1, 2, 10)) {
             assertNull(SubscriptionReminderRules.nextReminder(subscription("2026-10-10"), days,
                 Instant.parse("2026-10-01T00:00:00Z"), shanghai))
         }

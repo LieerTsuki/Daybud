@@ -19,6 +19,7 @@ import com.example.lifemanager.ui.settings.displayDate
 internal fun SubscriptionEditor(editor: SubscriptionEditorState, model: SubscriptionViewModel, pendingNotificationLabel: String? = null, canMutate: Boolean = true) {
     val editorGeneration = editor.generation
     val editable = !editor.isSaving && canMutate
+    var showOptions by remember(editor.sessionId) { mutableStateOf(false) }
     AlertDialog(onDismissRequest = { model.closeEditor(editorGeneration) }, title = {
         EditorDialogTitle(if (editor.original == null) "新建订阅" else "编辑订阅", pendingNotificationLabel)
     },
@@ -44,9 +45,37 @@ internal fun SubscriptionEditor(editor: SubscriptionEditorState, model: Subscrip
                     SubscriptionDateInput("下次扣费日期", editor.nextBillingDate, editable) { value -> model.updateEditor(editorGeneration) { it.copy(nextBillingDate = value) } }
                     SubscriptionDateInput("开始日期", editor.startDate, editable) { value -> model.updateEditor(editorGeneration) { it.copy(startDate = value) } }
                 } }
+                if (editor.billingCycle == BillingCycle.MONTHLY) item {
+                    AnnualQuoteCalculator(editor.amount, editor.currency)
+                }
+                if (editor.original == null) item {
+                    TextButton({ showOptions = !showOptions }) {
+                        Text("币种与分类 · ${editor.currency}  ${if (showOptions) "⌃" else "⌄"}")
+                    }
+                }
+                if (editor.original == null && showOptions) item {
+                    SubscriptionFormSection("保存后币种与分类固定") {
+                        EditField("币种代码（如 CNY、USD）", editor.currency, editable) { value ->
+                            model.updateEditor(editorGeneration) { it.copy(currency = value.trim().uppercase().take(3)) }
+                        }
+                        EditField("分类（可选）", editor.category, editable) { value ->
+                            model.updateEditor(editorGeneration) { it.copy(category = value) }
+                        }
+                    }
+                }
                 item { Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
-                    Text("扣费当天 09:00 提醒", Modifier.fillMaxWidth().padding(14.dp), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("扣费当天 09:00 提醒", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("提前提醒也在当地 09:00 发送。旧版已选的提前提醒会恢复，取消勾选后保存即可关闭。所有提醒受设置中的订阅提醒开关控制。", style = MaterialTheme.typography.bodySmall)
+                    }
+                } }
+                listOf(1, 3, 7).forEach { day -> item {
+                    FilterChip(selected = day in editor.reminderDays, modifier = Modifier.fillMaxWidth(),
+                        onClick = { model.updateEditor(editorGeneration) {
+                            it.copy(reminderDays = if (day in it.reminderDays) it.reminderDays - day else it.reminderDays + day)
+                        } }, label = { Text("提前 $day 天") },
+                        enabled = editable && !editor.isLoadingReminders && editor.preferencesError == null)
                 } }
                 if (editor.isLoadingReminders) item { Text(if (editor.original == null) "正在读取新建订阅偏好…" else "正在读取提醒配置…") }
                 editor.preferencesError?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
@@ -111,15 +140,22 @@ internal fun SubscriptionDetail(state: SubscriptionUiState, model: SubscriptionV
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.errorMessage?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             item { Text("${moneyText(subscription.amountMinor, subscription.currency)} / ${cycleLabel(subscription.billingCycle)}") }
+            subscription.category?.takeIf { it.isNotBlank() }?.let { category -> item { Text("分类：$category") } }
             item { Text("开始：${displayDate(subscription.startDate)}") }
             item { Text("下次扣费：${SubscriptionRules.effectiveNextBillingDate(subscription, LocalDate.now())?.let { displayDate(it) } ?: "已停止"}") }
-            item { Text(if (subscription.isActive) "扣费当天 09:00 提醒" else "已停止提醒") }
+            item { Text(if (subscription.isActive) {
+                val advance = state.detailReminderDays.sorted().joinToString("、")
+                "提醒：当天 09:00" + advance.takeIf { it.isNotEmpty() }?.let { "，提前 $it 天" }.orEmpty()
+            } else "已停止提醒") }
             subscription.cancelDate?.let { day -> item { Text("取消日期：${displayDate(day)}") } }
             item { Row(Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick = { model.openEditor(subscription, renderedGeneration) }, enabled = canMutate) { Text("编辑") }
                 TextButton(onClick = { confirm = if (subscription.isActive) "cancel" else "restore" }, enabled = canMutate) { Text(if (subscription.isActive) "取消订阅" else "恢复订阅") }
                 TextButton(onClick = { confirm = "delete" }, enabled = canMutate) { Text("删除订阅") }
             } }
+            if (subscription.billingCycle == BillingCycle.MONTHLY) item {
+                AnnualQuoteCalculator(amountText(subscription.amountMinor, subscription.currency), subscription.currency)
+            }
             item { Text("实际扣费历史", style = MaterialTheme.typography.titleMedium) }
             item { TextButton(onClick = { model.openPaymentEditor(subscription.id, generation = renderedGeneration) }, enabled = canMutate) { Text("记录实际扣费") } }
             val payments = state.payments.filter { it.subscriptionId == subscription.id }.sortedWith(compareByDescending<com.example.lifemanager.domain.model.SubscriptionPayment> { it.paidAt }.thenByDescending { it.id })
@@ -143,6 +179,30 @@ internal fun SubscriptionDetail(state: SubscriptionUiState, model: SubscriptionV
         },
     ) }
     deletingPayment?.let { id -> ConfirmAction("删除扣费记录？", "只删除这条实际扣费记录，预计费用不会改变。", { deletingPayment = null }, { model.deletePayment(id, renderedGeneration); deletingPayment = null }) }
+}
+
+@Composable
+private fun AnnualQuoteCalculator(monthly: String, currency: String) {
+    var expanded by remember(currency) { mutableStateOf(false) }
+    var annual by remember(currency) { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton({ expanded = !expanded }) { Text(if (expanded) "收起测算" else "月付与年付对比") }
+        if (expanded) {
+            OutlinedTextField(annual, { annual = it }, Modifier.fillMaxWidth(),
+                label = { Text("年付报价（$currency）") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            val result = compareAnnualQuote(monthly, annual, currency)
+            if (result != null) {
+                Text("月付 12 次合计 ${moneyText(result.twelveMonthsMinor, currency)}")
+                Text(when {
+                    result.savingsMinor > 0 -> "年付可省 ${moneyText(result.savingsMinor, currency)}"
+                    result.savingsMinor < 0 -> "月付可省 ${moneyText(-result.savingsMinor, currency)}"
+                    else -> "两种付费方式费用相同"
+                }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+            } else if (annual.isNotBlank()) Text("请检查月费、年费及币种精度，金额需为有效正数。", color = MaterialTheme.colorScheme.error)
+            Text("按当前月费连续支付 12 次估算。报价仅供比较，不会记入账单。", style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 @Composable

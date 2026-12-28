@@ -45,6 +45,13 @@ class PlanEditorComposeTest {
         compose.runOnIdle { if(editor)f.model.openNew(f.token) else f.model.open(7,f.token) }
         waitFor { it.isAvailable && it.pane==if(editor)PlanPane.EDIT else PlanPane.DETAIL }
     }
+    @Test fun `choose a custom reminder interval for a dated plan`() {
+        show()
+        scroll(hasText("全天日期"));compose.onNodeWithText("全天日期").performClick()
+        scroll(hasContentDescription("提醒提前量（分钟）"))
+        compose.onNodeWithContentDescription("提醒提前量（分钟）").performTextReplacement("45")
+        waitFor { it.draft?.reminderMinutes=="45" }
+    }
     @Test fun `simple editor omits technical and historical metadata fields`() {
         show()
         assertFailsWith<AssertionError> { scroll(hasContentDescription("IANA 时区")) }

@@ -10,6 +10,7 @@ import com.example.lifemanager.domain.maintenance.DataGeneration
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 enum class HabitTab { TASKS, STATS }
@@ -39,6 +40,7 @@ data class HabitCard(
     val currentStreak: Int,
     val progress: HabitPeriodProgress,
     val tree: ForestTree? = null,
+    val recentDays: List<HabitCalendarDay> = emptyList(),
 )
 
 data class HabitCalendarDay(
@@ -53,14 +55,20 @@ data class HabitStatistics(
     val longestStreak: Int,
     val periodProgress: HabitPeriodProgress,
     val calendarDays: List<HabitCalendarDay>,
+    val totalCompleted: Int = 0,
+    val growthCurve: List<Int> = emptyList(),
+    val firstCompleted: LocalDate? = null,
+    val lastCompleted: LocalDate? = null,
 )
 
 data class HabitUiState(
+    val localTime: LocalDateTime = LocalDateTime.now(),
     val generation: DataGeneration? = null,
     val isMaintaining: Boolean = false,
     val isAvailable: Boolean = false,
     val habits: List<Habit> = emptyList(),
     val cards: List<HabitCard> = emptyList(),
+    val records: List<com.example.lifemanager.domain.model.HabitRecord> = emptyList(),
     val forest: HabitForest = HabitForest(),
     val isWorking: Boolean = false,
     val selectedTab: HabitTab = HabitTab.TASKS,

@@ -1,6 +1,7 @@
 package com.example.lifemanager
 
 import android.app.Application
+import com.example.lifemanager.widget.DaybudWidgetUpdates
 import dagger.hilt.android.HiltAndroidApp
 import com.example.lifemanager.notification.*
 import com.example.lifemanager.di.IoDispatcher
@@ -35,6 +36,7 @@ class LifeManagerApp : Application(), PlanReminderReceiver.Dependencies, Unified
     val diaryStorage get() = business.storage()
     val database get() = business.database()
     val maintenance get() = business.maintenance()
+    val widgets get() = business.widgets()
 
     private fun isBusinessProcess(): Boolean {
         val process = if (android.os.Build.VERSION.SDK_INT >= 28) getProcessName() else {
@@ -58,7 +60,9 @@ class LifeManagerApp : Application(), PlanReminderReceiver.Dependencies, Unified
         UnifiedReminderReconciliationWorker.schedule(this)
         DiaryAiWorker.retire(this)
         requestReconciliation()
-        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+        val background = CoroutineScope(SupervisorJob() + ioDispatcher)
+        widgets.start(background)
+        background.launch {
             runCatching { business.retiredCloud().retire() }
             // A failed cleanup is retried before the next import; unrelated CRUD remains available.
             runCatching { backupFiles.initializePrivateStorage() }
@@ -85,4 +89,5 @@ interface MainProcessDependencies {
     fun storage(): FileDiaryStorage
     fun database(): LifeManagerDatabase
     fun maintenance(): MaintenanceCoordinator
+    fun widgets(): DaybudWidgetUpdates
 }

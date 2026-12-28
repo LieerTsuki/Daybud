@@ -121,14 +121,16 @@ class UnifiedPlanCalibrationTest {
         assertTrue(alarmData(f).contains("lifemanager://subscription-reminder/1/0/2026-01-04"))
         UnifiedAlarmService.failPlanSet = emptySet()
         f.reconciler().reconcile()
-        assertEquals(3, f.alarms.scheduledAlarms.size)
+        assertEquals(4, f.alarms.scheduledAlarms.size)
+        assertTrue(alarmData(f).contains("lifemanager://subscription-reminder/1/3/2026-01-04"))
         assertEquals(2, f.repo.observeAll().first().size)
         assertEquals(1, f.subscriptions.getSubscriptions().size)
     }
     @Test fun `subscription calibration reads v6 flag instead of resolving legacy settings entry point`() = fixture { f ->
         f.clock.at = Instant.parse("2026-01-01T08:00:00Z"); subscribe(f)
         f.subscriptionCalibration.reconcile(DataGeneration(0), false)
-        assertEquals(listOf("lifemanager://subscription-reminder/1/0/2026-01-04"), alarmData(f))
+        assertEquals(setOf("lifemanager://subscription-reminder/1/0/2026-01-04",
+            "lifemanager://subscription-reminder/1/3/2026-01-04"), alarmData(f).toSet())
         f.db.openHelper.writableDatabase.execSQL("UPDATE app_settings SET subscriptionReminders=0")
         f.subscriptionCalibration.reconcile(DataGeneration(0), false)
         assertTrue(f.alarms.scheduledAlarms.isEmpty())

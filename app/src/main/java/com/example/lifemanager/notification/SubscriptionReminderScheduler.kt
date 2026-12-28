@@ -21,8 +21,7 @@ class SubscriptionReminderScheduler(
     internal var zoneProvider: () -> ZoneId = ZoneId::systemDefault
     private val context = context.applicationContext
     private val alarmManager = this.context.getSystemService(AlarmManager::class.java)
-    // Operational alarm identities only. Subscriptions are always read from Room; historical
-    // selected offsets round-trip unchanged while the current policy always schedules the due day.
+    // Operational alarm identities are persisted so replacement and cancellation are recoverable.
     // Persist before setting an alarm so cancellation still works after process death or a date edit.
     private val alarmIndex = this.context.getSharedPreferences("subscription_alarm_identities", Context.MODE_PRIVATE)
 
@@ -30,7 +29,7 @@ class SubscriptionReminderScheduler(
         val (generation, enabled) = unifiedState?.read() ?: stateProvider().read().let { it.first to it.second.subscriptionReminders }
         if (!enabled) {
             cancelAll(subscription.id)
-            SubscriptionNotificationHelper.clearOwned(context, generation, emptySet(), true)
+            SubscriptionNotificationHelper.clearOwned(context, generation, emptyMap())
             return
         }
         synchronized(lock) {
@@ -41,7 +40,7 @@ class SubscriptionReminderScheduler(
         val now = nowProvider()
         val zone = zoneProvider()
         SubscriptionReminderRules.supportedDays.forEach { days ->
-            if (days != SubscriptionReminderRules.DUE_DAY) {
+            if (!SubscriptionReminderRules.isSelected(days, reminderDays)) {
                 cancel(subscription.id, setOf(days))
                 return@forEach
             }

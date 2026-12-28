@@ -2,6 +2,8 @@ package com.example.lifemanager.ui.habit
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -63,11 +65,67 @@ class HabitScreenRegressionTest {
 
     @After fun cleanup() { maintenanceScope.cancel(); model?.viewModelScope?.cancel() }
 
+    @Test fun recentWeekConfirmsBackfillAndUndoForTheSelectedDay() {
+        val today = LocalDate.now()
+        val yesterday = today.minusDays(1)
+        val repository = show(Habit(id = 1, name = "阅读", startDate = yesterday))
+        (2L..6L).forEach {
+            compose.onNodeWithContentDescription("阅读，${today.minusDays(it)}，非打卡日").assertIsNotEnabled()
+        }
+        compose.onNodeWithContentDescription("阅读，$today，应打卡，未完成").assertIsEnabled()
+        compose.onNodeWithContentDescription("阅读，$yesterday，应打卡，未完成").performClick()
+        assertTrue(repository.records.value.isEmpty())
+        compose.onNodeWithText("确认补卡").performClick()
+        compose.waitUntil(5000) {
+            compose.waitForIdle()
+            val state = model!!.uiState.value
+            !state.isWorking && state.statistics?.totalCompleted == 1 && repository.records.value.singleOrNull()?.date == yesterday
+        }
+        compose.onNodeWithContentDescription("阅读，$yesterday，已打卡").performClick()
+        compose.onNodeWithText("确认撤销").performClick()
+        compose.waitUntil(5000) { repository.records.value.isEmpty() }
+    }
+
+    @Test fun monthlyBackfillUpdatesGrowthProfile() {
+        val today = LocalDate.now()
+        val date = today.minusDays(8)
+        show(Habit(id = 1, name = "阅读", startDate = date))
+        compose.onNodeWithText("统计").performClick()
+        val stats = compose.onNodeWithContentDescription("打卡统计与林场")
+        if (today.month != date.month) {
+            stats.performScrollToNode(hasText("上月"))
+            compose.onNodeWithText("上月").performClick()
+            compose.waitUntil(5000) { compose.waitForIdle(); model!!.uiState.value.visibleMonth.month == date.month }
+        }
+        stats.performScrollToNode(hasContentDescription("$date，应打卡，未完成"))
+        compose.onNodeWithContentDescription("$date，应打卡，未完成").performClick()
+        compose.onNodeWithText("确认补卡").performClick()
+        compose.waitUntil(5000) { compose.waitForIdle(); model!!.uiState.value.statistics?.longestStreak == 1 }
+        stats.performScrollToNode(hasText("成长档案"))
+        compose.onNodeWithText("累计打卡 1 天").assertExists()
+    }
+
+    @Test fun growthCurveDistinguishesAnEmptyMonthFromAnEarnedMilestone() {
+        val today = LocalDate.now()
+        val repository = show(Habit(id = 1, name = "阅读", startDate = today.minusDays(60)))
+        compose.onNodeWithText("统计").performClick()
+        val stats = compose.onNodeWithContentDescription("打卡统计与林场")
+        stats.performScrollToNode(hasText("近 30 天暂无打卡记录"))
+        compose.onNodeWithText("完成首次打卡，解锁第一枚成就").assertExists()
+        repository.records.value = listOf(0L, 1L, 2L, 29L, 30L).map {
+            HabitRecord(habitId = 1, date = today.minusDays(it), createdAt = Instant.EPOCH)
+        }
+        compose.waitUntil(5000) { compose.waitForIdle(); model!!.uiState.value.statistics?.totalCompleted == 5 }
+        stats.performScrollToNode(hasContentDescription("近 30 天累计打卡 4 天"))
+        compose.onNodeWithText("连续 3 天").assertExists()
+    }
+
     @Test fun maintenanceDisablesCheckInWithoutHidingExistingRecords() {
         show(Habit(id = 1, name = "阅读", startDate = LocalDate.now()))
         maintenanceScope.launch { coordinator.withSession { awaitCancellation() } }
         compose.waitUntil(5000) { compose.waitForIdle(); coordinator.state.value == MaintenanceState.READY && model!!.uiState.value.isMaintaining }
         compose.onNodeWithContentDescription("打卡：阅读").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("阅读，${LocalDate.now()}，应打卡，未完成").assertIsNotEnabled()
         compose.onNodeWithText("正在维护数据，请稍后重试").assertExists()
     }
 
@@ -96,7 +154,13 @@ class HabitScreenRegressionTest {
     @Test fun preStartLegacyRecordStillHasEnabledUndoButton() {
         val legacy = HabitRecord(habitId = 1, date = LocalDate.now(), createdAt = Instant.EPOCH)
         val repository = show(Habit(id = 1, name = "阅读", startDate = LocalDate.now().plusDays(2)), listOf(legacy))
-        compose.onNodeWithContentDescription("撤销打卡：阅读").assertIsEnabled().performClick()
+        val undo = compose.onNodeWithContentDescription("撤销打卡：阅读").assertIsEnabled()
+        val addBounds = compose.onNodeWithContentDescription("添加习惯").assertHeightIsAtLeast(48.dp)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(!addBounds.overlaps(undo.fetchSemanticsNode().boundsInRoot), "新增入口不能遮住撤销打卡")
+        undo.performClick()
+        compose.waitForIdle()
+        assertTrue(!model!!.uiState.value.editor.isOpen, "撤销打卡不应打开习惯编辑器")
         compose.waitUntil(5000) { repository.records.value.isEmpty() }
         compose.onNodeWithContentDescription("打卡：阅读").assertIsNotEnabled()
     }

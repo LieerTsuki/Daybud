@@ -25,7 +25,8 @@ import java.time.LocalDate
 /** All entries for the tapped civil date, using the same admitted month snapshot. */
 @Composable
 internal fun PlanDayDetails(day: LocalDate, state: PlanCalendarState, onDismiss: () -> Unit,
-    onRetry: () -> Unit, onOpen: (Long) -> Unit) {
+    onRetry: () -> Unit, onOpen: (Long) -> Unit,
+    onOccurrence: ((com.example.lifemanager.domain.plan.PlanListRow) -> Unit)? = null) {
     val enabled = state.isAvailable && !state.isLoading && !state.isMaintaining
     val rows = state.days[day].orEmpty()
     Dialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -73,6 +74,9 @@ internal fun PlanDayDetails(day: LocalDate, state: PlanCalendarState, onDismiss:
                                     Text(if (plan.isCompleted) "已完成" else "未完成", style = MaterialTheme.typography.labelMedium)
                                     if (!plan.description.isNullOrBlank()) Text(plan.description)
                                     Text(planRepeatSummary(plan), style = MaterialTheme.typography.bodySmall)
+                                    if (plan.isRepeating && !plan.isCompleted && onOccurrence != null) {
+                                        TextButton({ onOccurrence(row) }, enabled = enabled) { Text("处理本次") }
+                                    }
                                 }
                             }
                         }

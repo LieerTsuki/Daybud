@@ -4,7 +4,7 @@ import com.example.lifemanager.domain.model.*
 import com.example.lifemanager.domain.maintenance.DataGeneration
 import java.time.LocalDate
 
-enum class SubscriptionTab { LIST, STATS }
+enum class SubscriptionTab { LIST, STATS, ANALYSIS }
 
 data class SubscriptionEditorState(
     val generation: DataGeneration? = null,

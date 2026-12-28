@@ -5,6 +5,9 @@ import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.lifemanager.ui.theme.DeviceAppearance
+import com.example.lifemanager.ui.theme.LocalAppearance
 import dagger.hilt.android.AndroidEntryPoint
 import com.example.lifemanager.ui.navigation.*
 import com.example.lifemanager.ui.diary.DiaryViewModel
@@ -36,8 +39,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveNotificationIntent(intent)
+        val appearance = DeviceAppearance(this)
         setContent {
-            V1NavGraph(navigation, plans, editor, calendar, settings, habits, subscriptions, backup, diary)
+            CompositionLocalProvider(LocalAppearance provides appearance) {
+                V1NavGraph(navigation, plans, editor, calendar, settings, habits, subscriptions, backup, diary)
+            }
         }
     }
 

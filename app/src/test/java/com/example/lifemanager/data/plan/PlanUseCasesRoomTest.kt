@@ -34,6 +34,104 @@ class PlanUseCasesRoomTest {
     private val token = DataGeneration(0)
     private fun draft() = Plan(title = "长期目标", timeZone = "UTC", createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH)
 
+    @Test fun `finish just one date atomically and preserve its calendar slot and future alarm`() = withDatabase { f ->
+        val date = LocalDate.of(2026, 1, 1)
+        val id = f.cases.save(draft().copy(timeMode = PlanTimeMode.TIMED, startAt = now.plusSeconds(3600),
+            endAt = now.plusSeconds(7200), repeatRule = ScheduleRepeatRule.DAILY), listOf("学习"), token) {}.receipt.planId
+        val series = f.repo.get(id)!!
+        val doneId = f.cases.changeOccurrence(series, date, OccurrenceAction.COMPLETE, token) {}.receipt.planId
+        assertNotEquals(id, doneId)
+        assertEquals(Instant.parse("2026-01-02T09:45:00Z"), f.scheduled.last { it.first == id }.second?.triggerAt)
+        val snapshot = f.repo.readCalendarSnapshot()
+        val days = PlanCalendarQuery.select(snapshot.plans, date, PlanCalendarMode.WEEK, ZoneOffset.UTC,
+            snapshot.exceptions, includeCompleted = true)
+        val done = days.getValue(date).single().plan
+        assertEquals(doneId, done.id)
+        assertEquals(id, done.parentId)
+        assertEquals(listOf("学习"), done.tagNames)
+        assertTrue(done.isCompleted)
+        assertEquals(series, days.getValue(date.plusDays(1)).single().plan)
+        assertFailsWith<IllegalArgumentException> {
+            f.cases.changeOccurrence(series, date, OccurrenceAction.COMPLETE, token) {}
+        }
+        f.cases.setCompleted(doneId, false, token) {}
+        assertEquals(Instant.parse("2026-01-01T09:45:00Z"), f.scheduled.last().second?.triggerAt)
+        assertEquals(2, f.db.plans().allEntities().size)
+    }
+
+    @Test fun `skip restore and defer retain all day span and reject stale choices`() = withDatabase { f ->
+        val day = LocalDate.of(2026, 1, 1)
+        val id = f.cases.save(draft().copy(timeMode = PlanTimeMode.ALL_DAY, allDayStartDate = day,
+            allDayEndDate = day.plusDays(1), repeatRule = ScheduleRepeatRule.WEEKLY), emptyList(), token) {}.receipt.planId
+        val series = f.repo.get(id)!!
+        suspend fun act(action: OccurrenceAction) = f.cases.changeOccurrence(series, day, action, token) {}.receipt.planId
+        assertEquals(id, act(OccurrenceAction.SKIP))
+        assertTrue(f.repo.getExceptions(id).single().isCancelled)
+        assertEquals(id, act(OccurrenceAction.RESTORE))
+        val moved = f.repo.get(act(OccurrenceAction.DEFER))!!
+        assertEquals(day.plusDays(1), moved.allDayStartDate)
+        assertEquals(day.plusDays(2), moved.allDayEndDate)
+        assertFalse(moved.isRepeating)
+        assertFalse(moved.isCompleted)
+        assertFailsWith<IllegalArgumentException> {
+            f.cases.changeOccurrence(series, day.plusDays(1), OccurrenceAction.SKIP, token) {}
+        }
+        f.cases.setCompleted(id, true, token) {}
+        assertFailsWith<PlanEditChangedException> { act(OccurrenceAction.SKIP) }
+        assertEquals(2, f.db.plans().allEntities().size)
+    }
+
+    @Test fun `split at a clamped month end preserves March 31 and future exclusions`() = withDatabase { f ->
+        val jan = LocalDate.of(2026, 1, 31)
+        val feb = jan.plusMonths(1)
+        val mar = jan.plusMonths(2)
+        val apr = jan.plusMonths(3)
+        val id = f.cases.save(draft().copy(timeMode = PlanTimeMode.ALL_DAY, allDayStartDate = jan,
+            allDayEndDate = jan, repeatRule = ScheduleRepeatRule.MONTHLY), listOf("月底"), token) {}.receipt.planId
+        val series = f.repo.get(id)!!
+        f.cases.saveException(PlanException(id, apr, true), token) {}
+        val next = f.cases.changeOccurrence(series, feb, OccurrenceAction.SPLIT, token) {}.receipt.planId
+        assertEquals(feb.minusDays(1), f.repo.get(id)!!.repeatEndDate)
+        assertEquals(listOf("月底"), f.repo.get(next)!!.tagNames)
+        val (plans, exceptions) = f.repo.readCalendarSnapshot()
+        fun ids(date: LocalDate) = PlanCalendarQuery.select(plans, date, PlanCalendarMode.DAY,
+            ZoneOffset.UTC, exceptions).getValue(date).map { it.plan.id }
+        assertEquals(listOf(id), ids(jan))
+        assertEquals(listOf(next), ids(feb))
+        assertEquals(emptyList(), ids(mar.minusDays(3)))
+        assertEquals(listOf(next), ids(mar))
+        assertEquals(emptyList(), ids(apr))
+    }
+
+    @Test fun `detaching rolls back the exception if inserting the replacement fails`() = withDatabase { f ->
+        val day = LocalDate.of(2026, 1, 1)
+        val id = f.cases.save(draft().copy(timeMode = PlanTimeMode.ALL_DAY, allDayStartDate = day,
+            allDayEndDate = day, repeatRule = ScheduleRepeatRule.DAILY), emptyList(), token) {}.receipt.planId
+        val series = f.repo.get(id)!!
+        f.db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_copy BEFORE INSERT ON plans BEGIN SELECT RAISE(ABORT, 'rollback test'); END")
+        var receipt: PlanWriteReceipt? = null
+        assertFails {
+            f.cases.changeOccurrence(series, day, OccurrenceAction.DETACH, token) { receipt = it }
+        }
+        assertNull(receipt)
+        assertEquals(emptyList(), f.repo.getExceptions(id))
+        assertEquals(listOf(id), f.db.plans().allEntities().map { it.id })
+    }
+
+    @Test fun `retry both reminder effects without duplicating the occurrence`() = withDatabase { f ->
+        val day = LocalDate.of(2026, 1, 1)
+        val id = f.cases.save(draft().copy(timeMode = PlanTimeMode.ALL_DAY, allDayStartDate = day,
+            allDayEndDate = day, repeatRule = ScheduleRepeatRule.DAILY), emptyList(), token) {}.receipt.planId
+        f.failEffects = true
+        val result = f.cases.changeOccurrence(f.repo.get(id)!!, day, OccurrenceAction.DETACH, token) {}
+        assertTrue(result.reminders is PlanReminderUpdate.Failed)
+        f.failEffects = false
+        assertEquals(PlanReminderUpdate.Applied, f.cases.retryReminders(result.receipt).reminders)
+        assertEquals(listOf(id, result.receipt.planId), f.scheduled.takeLast(2).map { it.first })
+        assertEquals(2, f.db.plans().allEntities().size)
+    }
+
     @Test fun `same identity deadline conversion and completion reconcile actual Room values`() = withDatabase { f ->
         val receipt = f.cases.save(draft(), listOf("学习"), token) {}.receipt
         assertNull(f.scheduled.last().second)
@@ -370,7 +468,7 @@ class PlanUseCasesRoomTest {
         var dispatchSaveReturn = false
         val scheduled = mutableListOf<Pair<Long, PlanReminder?>>()
         // Only the dispatch-return boundary is substituted; all data work remains real Room.
-        private val boundary = object : PlanRepository by repo {
+        private val boundary = object : PlanRepository by repo, OccurrenceRepository by repo {
             override suspend fun save(plan: Plan, tagNames: List<String>, expected: DataGeneration): Long {
                 suspend fun saveCurrent(): Long = repo.save(plan, tagNames, expected).also { afterSaved(it) }
                 return if (dispatchSaveReturn) withContext(Dispatchers.Default) { saveCurrent() } else saveCurrent()

@@ -75,6 +75,19 @@ class PlanEditorViewModel(private val repository:PlanRepository,private val case
     }
 
     fun openNew(rendered:DataGeneration?)=requestTarget(null,rendered)
+    fun openRescheduled(draft: PlanDraft, rendered: DataGeneration?) {
+        val current = state.value
+        if (current.pane != PlanPane.LIST || rendered == null || rendered != current.stamp.generation ||
+            !allowed(current.stamp, false) || draft.base.id <= 0 || draft.base.isRepeating || draft.base.isCompleted) return
+        select(Target(draft.base.id, rendered, ++sequence), draft)
+    }
+    fun openQuick(draft: PlanDraft, rendered: DataGeneration?) {
+        val current = state.value
+        if (current.pane != PlanPane.LIST || rendered == null || rendered != current.stamp.generation ||
+            !allowed(current.stamp, false) || draft.base.id != 0L) return
+        val now = clock.instant()
+        select(Target(null, rendered, ++sequence), draft.copy(base = draft.base.copy(createdAt = now, updatedAt = now)))
+    }
     fun openNewInQuadrant(priority:TodoPriority,rendered:DataGeneration?)=requestTarget(null,rendered,priority)
     fun open(id:Long,rendered:DataGeneration?) { if(id>0)requestTarget(id,rendered) }
     private fun requestTarget(id:Long?,rendered:DataGeneration?,priority:TodoPriority=TodoPriority.NONE) {
@@ -83,9 +96,9 @@ class PlanEditorViewModel(private val repository:PlanRepository,private val case
         val selected=Target(id,checkNotNull(rendered),++sequence,priority)
         if(dirty()) { pending=selected;state.update { it.copy(confirmClose=true,stamp=it.stamp.copy(revision=it.stamp.revision+1)) } } else select(selected)
     }
-    private fun select(selected:Target) {
+    private fun select(selected:Target, preset: PlanDraft? = null) {
         val zone="Asia/Shanghai"
-        val draft=if(selected.id==null)PlanDraft(Plan(title="",priority=selected.priority,timeZone=zone,createdAt=clock.instant(),updatedAt=clock.instant()))else null
+        val draft=preset ?: if(selected.id==null)PlanDraft(Plan(title="",priority=selected.priority,timeZone=zone,createdAt=clock.instant(),updatedAt=clock.instant()))else null
         state.update { it.copy(stamp=PlanEditorStamp(selected.generation,selected.session,0),pane=if(draft==null)PlanPane.DETAIL else PlanPane.EDIT,
             detail=null,draft=draft,isAvailable=false,isLoading=true,error=null,pendingMode=null,confirmClose=false,confirmDelete=false,conflicts=null) }
         pending=null;target.value=selected

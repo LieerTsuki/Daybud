@@ -16,6 +16,18 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubscriptionViewModelTest {
+    @Test fun newSubscriptionAllowsExplicitCurrencyAndCategory() = scenario { model, repository, _ ->
+        model.openEditor()
+        advanceUntilIdle()
+        model.updateEditor { it.copy(name = "服务", amount = "1500", currency = "jpy", category = " 学习 ") }
+        model.saveSubscription()
+        advanceUntilIdle()
+        val saved = repository.subscriptions.value.single()
+        assertEquals("JPY", saved.currency)
+        assertEquals(1500L, saved.amountMinor)
+        assertEquals("学习", saved.category)
+    }
+
     @Test fun newSubscriptionUsesRenminbiRegardlessOfHistoricalCurrencyDefaults() {
         val preferences = Preferences(AppSettings(defaultCurrency = "USD", defaultReminderDays = setOf(3))).apply {
             unified = V1AppSettings(defaultCurrency = "EUR", defaultReminderDays = setOf(1, 7))

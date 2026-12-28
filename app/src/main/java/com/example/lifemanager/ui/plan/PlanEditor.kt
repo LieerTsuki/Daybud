@@ -92,6 +92,11 @@ fun PlanEditor(state: PlanEditorState, model: PlanEditorViewModel) {
                         Switch(reminderOn, { model.setReminder(it, stamp) }, enabled = enabled,
                             modifier = Modifier.semantics { contentDescription = "单项计划提醒" })
                     }
+                    if (draft.reminderEnabled && draft.mode != PlanTimeMode.NONE) {
+                        PlanInput("提醒提前量（分钟）", draft.reminderMinutes, enabled, hint = "0 表示到时提醒") {
+                            model.change(PlanField.REMINDER_MINUTES, it, stamp)
+                        }
+                    }
                 } }
                 item { Button({ model.save(stamp) }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(if (state.isBusy) "正在保存…" else "保存计划") } }
                 item { OutlinedButton({ model.requestClose(stamp) }, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("返回计划") } }

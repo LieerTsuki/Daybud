@@ -17,6 +17,9 @@ import com.example.lifemanager.domain.repository.HabitRepository
 import com.example.lifemanager.domain.usecase.HabitRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.DayOfWeek
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -25,36 +28,38 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @HiltViewModel
-@OptIn(ExperimentalCoroutinesApi::class)
 class HabitViewModel @Inject constructor(
     private val repository: HabitRepository,
     @param:IoDispatcher private val dispatcher: CoroutineDispatcher,
     private val access: GenerationAccess,
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
-    private val visibleMonth = MutableStateFlow(YearMonth.now())
-    private val state = MutableStateFlow(HabitUiState())
+    private val localTime = MutableStateFlow(LocalDateTime.now(clock).truncatedTo(ChronoUnit.HOURS))
+    private val visibleMonth = MutableStateFlow(YearMonth.from(localTime.value))
+    private val state = MutableStateFlow(HabitUiState(localTime = localTime.value, visibleMonth = visibleMonth.value))
     val uiState = state.asStateFlow()
+    private val completions = MutableSharedFlow<DataGeneration>(extraBufferCapacity = 1)
+    val completedActions = completions.asSharedFlow()
     private var snapshot: Snapshot? = null // Only read/published on Main, never late-stamp emitted DTOs.
 
     init {
         viewModelScope.launch(dispatcher) {
             try {
-                combine(access.generations.distinctUntilChanged(), access.maintenance, visibleMonth) { generation, phase, month ->
-                    ReadContext(generation, phase, month)
+                combine(access.generations.distinctUntilChanged(), access.maintenance, visibleMonth, localTime) { generation, phase, month, time ->
+                    ReadContext(generation, phase, month, time)
                 }.collectLatest { context ->
                     withContext(Dispatchers.Main.immediate) {
                         if (state.value.generation != null && state.value.generation != context.generation) invalidateSnapshot()
@@ -63,14 +68,14 @@ class HabitViewModel @Inject constructor(
                     if (context.phase != MaintenanceState.IDLE) return@collectLatest
                     try {
                         // Observer emissions are invalidations, not values to tag with a newer generation.
-                        repository.observeHabits().flatMapLatest { habits ->
-                            val (start, end) = recordRange(habits, context.month)
-                            combine(repository.observeRecords(start, end), repository.observeForest()) { _, _ -> Unit }
-                        }.collect {
+                        // Count every historical check-in, including legacy rows before an edited start date.
+                        val end = maxOf(context.time.toLocalDate(), context.month.atEndOfMonth())
+                        combine(repository.observeHabits(), repository.observeRecords(LocalDate.MIN, end),
+                            repository.observeForest()) { _, _, _ -> Unit }.collect {
                             access.read({
                                 val habits = repository.observeHabits().first()
-                                val (start, end) = recordRange(habits, context.month)
-                                Snapshot(habits, repository.observeRecords(start, end).first(), repository.observeForest().first(), context.month)
+                                Snapshot(habits, repository.observeRecords(LocalDate.MIN, end).first(),
+                                    repository.observeForest().first(), context.month, context.time)
                             }) { token, fresh ->
                                 if (state.value.generation != null && state.value.generation != token) invalidateSnapshot()
                                 snapshot = fresh
@@ -93,6 +98,13 @@ class HabitViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun refreshTime() {
+        val now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.HOURS)
+        val previousMonth = YearMonth.from(localTime.value)
+        if (visibleMonth.value == previousMonth) visibleMonth.value = YearMonth.from(now)
+        localTime.value = now
     }
 
     fun selectTab(tab: HabitTab) {
@@ -127,7 +139,7 @@ class HabitViewModel @Inject constructor(
             frequencyType = habit?.frequencyType ?: HabitFrequencyType.DAILY,
             frequencyValue = habit?.frequencyValue?.toString() ?: "1",
             customDaysOfWeek = habit?.customDaysOfWeek.orEmpty(),
-            startDate = habit?.startDate ?: LocalDate.now(),
+            startDate = habit?.startDate ?: LocalDate.now(clock),
             note = habit?.note.orEmpty(),
         )) }
     }
@@ -162,7 +174,7 @@ class HabitViewModel @Inject constructor(
             updateEditor { it.copy(validationMessage = message) }
             return
         }
-        val now = Instant.now()
+        val now = Instant.now(clock)
         val habit = Habit(
             id = current.editingId ?: 0,
             name = current.name,
@@ -223,17 +235,36 @@ class HabitViewModel @Inject constructor(
     }
 
     fun toggleToday(habitId: Long, generation: DataGeneration? = uiState.value.generation) {
-        if (!state.value.isAvailable || state.value.isWorking || generation != state.value.generation) return
+        val today = LocalDate.now(clock)
+        if (today != state.value.localTime.toLocalDate()) {
+            refreshTime()
+            return
+        }
+        val day = state.value.cards.firstOrNull { it.habit.id == habitId }?.recentDays?.lastOrNull() ?: return
+        toggleDate(habitId, day, generation)
+    }
+
+    fun toggleDate(habitId: Long, day: HabitCalendarDay, generation: DataGeneration?) {
+        val current = state.value
+        if (!current.isAvailable || current.isWorking || current.isMaintaining || current.editor.isSaving || generation != current.generation) return
         val token = eventToken(generation) ?: return
-        val card = uiState.value.cards.firstOrNull { it.habit.id == habitId }
-        if (card == null || !card.canToggleToday) {
-            state.update { it.copy(errorMessage = "今天不能打卡：习惯不存在、尚未开始或不是指定打卡日") }
+        val date = day.date
+        val habit = current.habits.firstOrNull { it.id == habitId } ?: return
+        val existing = snapshot?.records?.firstOrNull { it.habitId == habitId && it.date == date }
+        if (day.isCompleted != (existing != null)) return
+        if (date > LocalDate.now(clock) || (existing == null && !HabitRules.isExpectedOn(habit, date))) {
+            state.update { it.copy(errorMessage = "该日期不能补卡：习惯不存在、尚未开始或不是指定打卡日") }
             return
         }
         state.update { it.copy(errorMessage = null, isWorking = true) }
         viewModelScope.launch(dispatcher) {
             try {
-                access.run(token) { repository.toggleRecord(habitId, LocalDate.now()) }
+                access.run(token) {
+                    // Do not turn a delayed backfill confirmation into a deletion, or vice versa.
+                    val latest = repository.observeRecords(date, date).first().firstOrNull { it.habitId == habitId && it.date == date }
+                    check(latest == existing && date <= LocalDate.now(clock)) { "日期或打卡记录已变化，请重新选择" }
+                    if (repository.toggleRecord(habitId, date)) completions.tryEmit(token)
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 reportFailure(token, "更新打卡失败", error)
@@ -246,7 +277,10 @@ class HabitViewModel @Inject constructor(
     fun waterTree(treeId: Long, generation: DataGeneration? = uiState.value.generation) {
         val tree = state.value.forest.trees.firstOrNull { it.id == treeId } ?: return
         if (tree.isMature || (state.value.forest.availableDrops[tree.habitId] ?: 0) <= 0) return
-        runForestAction(generation, "浇水失败") { repository.waterTree(treeId) }
+        runForestAction(generation, "浇水失败") { token ->
+            repository.waterTree(treeId)
+            completions.tryEmit(token)
+        }
     }
 
     fun plantTree(habitId: Long, generation: DataGeneration? = uiState.value.generation) {
@@ -256,12 +290,12 @@ class HabitViewModel @Inject constructor(
         runForestAction(generation, "种树失败") { repository.plantTree(habitId) }
     }
 
-    private fun runForestAction(generation: DataGeneration?, action: String, operation: suspend () -> Unit) {
+    private fun runForestAction(generation: DataGeneration?, action: String, operation: suspend (DataGeneration) -> Unit) {
         if (!state.value.isAvailable || state.value.isWorking || state.value.editor.isSaving || generation != state.value.generation) return
         val token = eventToken(generation) ?: return
         state.update { it.copy(isWorking = true, errorMessage = null) }
         viewModelScope.launch(dispatcher) {
-            try { access.run(token) { operation() } }
+            try { access.run(token) { operation(token) } }
             catch (error: Exception) {
                 if (error is CancellationException) throw error
                 reportFailure(token, action, error)
@@ -303,14 +337,14 @@ class HabitViewModel @Inject constructor(
 
     private fun invalidateSnapshot() {
         snapshot = null
-        state.update { it.copy(generation = null, habits = emptyList(), cards = emptyList(), statistics = null,
+        state.update { it.copy(generation = null, habits = emptyList(), cards = emptyList(), records = emptyList(), statistics = null,
             forest = HabitForest(), isWorking = false,
             selectedStatsHabitId = null, editor = HabitEditorState(), errorMessage = null, isAvailable = false, isLoading = true) }
     }
 
     private fun recompose(controls: HabitUiState) {
         val data = snapshot ?: return
-        state.value = composeState(data.habits, data.records, data.month, controls.selectedTab,
+        state.value = composeState(data.habits, data.records, data.month, data.time, controls.selectedTab,
             controls.selectedStatsHabitId, controls.editor, controls.errorMessage).copy(
             generation = controls.generation, isMaintaining = controls.isMaintaining, isAvailable = controls.isAvailable,
             forest = data.forest, isWorking = controls.isWorking,
@@ -321,20 +355,28 @@ class HabitViewModel @Inject constructor(
         habitList: List<Habit>,
         recordList: List<HabitRecord>,
         month: YearMonth,
+        time: LocalDateTime,
         tab: HabitTab,
         statsId: Long?,
         editorState: HabitEditorState,
         error: String?,
     ): HabitUiState {
-        val today = LocalDate.now()
+        val today = time.toLocalDate()
+        val byHabit = recordList.groupBy { it.habitId }
         val cards = habitList.map { habit ->
-            val completedToday = recordList.any { it.habitId == habit.id && it.date == today }
+            val records = byHabit[habit.id].orEmpty().filter { it.date <= today }
+            val dates = records.mapTo(mutableSetOf()) { it.date }
+            val completedToday = today in dates
             HabitCard(
                 habit = habit,
                 completedToday = completedToday,
                 canToggleToday = completedToday || HabitRules.isExpectedOn(habit, today),
-                currentStreak = HabitRules.currentStreak(habit, recordList, today),
-                progress = HabitRules.periodProgress(habit, recordList, today),
+                currentStreak = HabitRules.currentStreak(habit, records, today),
+                progress = HabitRules.periodProgress(habit, records, today),
+                recentDays = (6L downTo 0L).map { offset ->
+                    val date = today.minusDays(offset)
+                    HabitCalendarDay(date, HabitRules.isExpectedOn(habit, date), date in dates)
+                },
                 tree = snapshot?.forest?.trees?.filter { it.habitId == habit.id }?.let { trees ->
                     trees.firstOrNull { !it.isMature } ?: trees.lastOrNull()
                 },
@@ -342,11 +384,13 @@ class HabitViewModel @Inject constructor(
         }
         val selectedHabit = habitList.firstOrNull { it.id == statsId } ?: habitList.firstOrNull()
         return HabitUiState(
+            localTime = time,
             habits = habitList,
+            records = recordList,
             cards = cards,
             selectedTab = tab,
             selectedStatsHabitId = selectedHabit?.id,
-            statistics = selectedHabit?.let { habit -> statisticsFor(habit, recordList, month, today) },
+            statistics = selectedHabit?.let { habit -> statisticsFor(habit, byHabit[habit.id].orEmpty(), month, today) },
             visibleMonth = month,
             editor = editorState,
             errorMessage = error,
@@ -360,31 +404,30 @@ class HabitViewModel @Inject constructor(
         month: YearMonth,
         today: LocalDate,
     ): HabitStatistics {
-        val dates = records.asSequence().filter { it.habitId == habit.id }.map { it.date }.toSet()
+        val dates = records.mapTo(mutableSetOf()) { it.date }
+        val history = records.filter { it.date <= today }
         val calendarDays = (1..month.lengthOfMonth()).map { day ->
             val date = month.atDay(day)
             HabitCalendarDay(date, HabitRules.isExpectedOn(habit, date), date in dates)
         }
         return HabitStatistics(
             habit = habit,
-            currentStreak = HabitRules.currentStreak(habit, records, today),
-            longestStreak = HabitRules.longestStreak(habit, records),
-            periodProgress = HabitRules.periodProgress(habit, records, today),
+            currentStreak = HabitRules.currentStreak(habit, history, today),
+            longestStreak = HabitRules.longestStreak(habit, history),
+            periodProgress = HabitRules.periodProgress(habit, history, today),
             calendarDays = calendarDays,
+            totalCompleted = dates.count { it <= today },
+            growthCurve = (29L downTo 0L).runningFold(0) { total, offset ->
+                total + if (today.minusDays(offset) in dates) 1 else 0
+            },
+            firstCompleted = history.minOfOrNull { it.date },
+            lastCompleted = history.maxOfOrNull { it.date },
         )
-    }
-
-    private fun recordRange(habits: List<Habit>, month: YearMonth): Pair<LocalDate, LocalDate> {
-        val today = LocalDate.now()
-        // Retain legacy pre-start records for streaks and today's undo after a start-date edit.
-        val historyStart = today.minusDays((52 * 7 + today.dayOfWeek.value - 1).toLong())
-        val start = minOf(habits.minOfOrNull(Habit::startDate) ?: today, month.atDay(1), historyStart)
-        return start to maxOf(today, month.atEndOfMonth())
     }
 
     private fun Set<DayOfWeek>.toggle(day: DayOfWeek): Set<DayOfWeek> =
         if (day in this) this - day else this + day
 
-    private data class Snapshot(val habits: List<Habit>, val records: List<HabitRecord>, val forest: HabitForest, val month: YearMonth)
-    private data class ReadContext(val generation: DataGeneration, val phase: MaintenanceState, val month: YearMonth)
+    private data class Snapshot(val habits: List<Habit>, val records: List<HabitRecord>, val forest: HabitForest, val month: YearMonth, val time: LocalDateTime)
+    private data class ReadContext(val generation: DataGeneration, val phase: MaintenanceState, val month: YearMonth, val time: LocalDateTime)
 }

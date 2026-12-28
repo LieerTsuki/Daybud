@@ -59,7 +59,8 @@ private fun ForestSection(state: HabitUiState, onWater: (Long) -> Unit, onPlant:
         }
         Text("${entries.size} 棵树  ·  ${entries.count { it.tree.isMature }} 棵已长成  ·  ${state.forest.availableDrops.values.sum()} 滴水",
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        ForestScene(entries, selectedId, focusRequest, canBrowse, state.generation, onSelect = { selectedId = it })
+        ForestScene(entries, selectedId, focusRequest, canBrowse, state.generation,
+            forestLight(state.localTime), onSelect = { selectedId = it })
         Text(if (entries.isEmpty()) "新增打卡任务，就会在这里种下第一颗种子。" else "点一点树木来浇水 · 拖动探索，双指缩放",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.habits.filter { habit -> entries.none { it.tree.habitId == habit.id } }.forEach { habit ->

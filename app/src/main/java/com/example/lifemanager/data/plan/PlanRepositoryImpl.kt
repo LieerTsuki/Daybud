@@ -8,12 +8,10 @@ import com.example.lifemanager.data.local.entity.TagEntity
 import com.example.lifemanager.domain.maintenance.DataGeneration
 import com.example.lifemanager.domain.maintenance.StaleGenerationException
 import com.example.lifemanager.domain.model.Tag
-import com.example.lifemanager.domain.plan.Plan
-import com.example.lifemanager.domain.plan.PlanException
-import com.example.lifemanager.domain.plan.PlanLegacySource
-import com.example.lifemanager.domain.plan.PlanRepository
-import com.example.lifemanager.domain.plan.PlanRules
-import com.example.lifemanager.domain.plan.cancellablePlanWriteBody
+import com.example.lifemanager.domain.plan.*
+import com.example.lifemanager.domain.model.ScheduleRepeatRule
+import java.time.ZoneId
+import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.currentCoroutineContext
@@ -25,7 +23,77 @@ class PlanRepositoryImpl(
     private val database: RoomDatabase,
     private val dao: PlanDao,
     private val clock: Clock,
-) : PlanRepository {
+) : PlanRepository, OccurrenceRepository {
+    // Room already loads exceptions as a relation in the same transaction as each plan.
+    override suspend fun loadCalendarSnapshot(): PlanCalendarSnapshot {
+        val rows = dao.observeAll().first()
+        validateTree(rows.map { it.entity })
+        return PlanCalendarSnapshot(rows.map { it.toPlan() }, rows.associate { row ->
+            row.entity.id to row.exceptions.map { it.toDomain() }.sortedBy { it.occurrenceDate }
+        })
+    }
+
+    override suspend fun changeOccurrence(series: Plan, date: LocalDate, action: OccurrenceAction,
+        expected: DataGeneration): Long = mutate(expected) {
+        val row = requireExisting(series.id)
+        if (row.toPlan() != series) throw PlanEditChangedException()
+        require(series.isRepeating && !series.isCompleted)
+        require(PlanRecurrence.starts(series, date, date, PlanExpansionBudget(10)).any())
+        val restore = action == OccurrenceAction.RESTORE
+        val day = date.toEpochDay()
+        require(row.exceptions.any { it.occurrenceDate == day && it.isCancelled } == restore)
+        if (action == OccurrenceAction.SPLIT) return@mutate splitSeries(row, series, date)
+        val exception = PlanExceptionEntity(series.id, day, !restore)
+        if (dao.updateException(exception) == 0) dao.insertException(exception)
+        if (restore || action == OccurrenceAction.SKIP) return@mutate series.id
+
+        // Exclude the original slot and persist its independent replacement atomically.
+        // A rollback also restores the original reminder source and all tag links.
+        val target = if (action == OccurrenceAction.DEFER) date.plusDays(1) else date
+        val now = clock.millis()
+        val completed = action == OccurrenceAction.COMPLETE
+        val single = row.entity.copy(id = 0, parentId = series.id, repeatRule = ScheduleRepeatRule.NONE,
+            repeatDaysOfWeek = null, repeatInterval = 1, repeatEndDate = null, createdAt = now, updatedAt = now,
+            isCompleted = completed, completedAt = now.takeIf { completed })
+        val detached = when (val slot = occurrenceAt(series, target, ZoneId.of(series.timeZone)).time) {
+            is PlanOccurrenceTime.Timed -> single.copy(startAt = slot.start.toEpochMilli(), endAt = slot.end.toEpochMilli())
+            is PlanOccurrenceTime.AllDay -> single.copy(allDayStartDate = slot.first.toEpochDay(),
+                allDayEndDate = slot.lastInclusive.toEpochDay())
+            else -> error("Only intervals can repeat")
+        }
+        val id = dao.insert(detached).also { check(it > 0) }
+        detached.copy(id = id).toDomain()
+        dao.insertLinks(row.tags.map { PlanTagCrossRef(id, it.id) })
+        id
+    }
+
+    private suspend fun splitSeries(row: PlanWithRelations, series: Plan, date: LocalDate): Long {
+        val anchor = splitAnchor(series, date)
+        val zone = ZoneId.of(series.timeZone)
+        val now = clock.millis()
+        val next = row.entity.copy(id = 0, createdAt = now, updatedAt = now)
+        val replacement = when (val slot = occurrenceAt(series, anchor, zone).time) {
+            is PlanOccurrenceTime.Timed -> {
+                // A new anchor in a DST gap must not silently shift all subsequent starts.
+                require(slot.start.atZone(zone).toLocalTime() == series.startAt!!.atZone(zone).toLocalTime())
+                next.copy(startAt = slot.start.toEpochMilli(), endAt = slot.end.toEpochMilli())
+            }
+            is PlanOccurrenceTime.AllDay -> next.copy(allDayStartDate = slot.first.toEpochDay(),
+                allDayEndDate = slot.lastInclusive.toEpochDay())
+            else -> error("Only intervals can repeat")
+        }
+        check(dao.update(row.entity.copy(repeatEndDate = date.minusDays(1).toEpochDay(), updatedAt = now)) == 1)
+        val id = dao.insert(replacement).also { check(it > 0) }
+        dao.insertLinks(row.tags.map { PlanTagCrossRef(id, it.id) })
+        PlanRecurrence.starts(series, anchor, date.minusDays(1), PlanExpansionBudget(100)).forEach {
+            dao.insertException(PlanExceptionEntity(id, it.toEpochDay(), true))
+        }
+        row.exceptions.filter { it.occurrenceDate >= date.toEpochDay() }.forEach {
+            dao.insertException(it.copy(planId = id))
+        }
+        return id
+    }
+
     override fun observeAll(): Flow<List<Plan>> = dao.observeAll().map { rows ->
         validateTree(rows.map { it.entity })
         rows.map { it.toPlan() }

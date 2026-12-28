@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -69,18 +70,58 @@ class SubscriptionScreenRegressionTest {
         compose.waitUntil(5000) { compose.waitForIdle(); model.uiState.value.isAvailable }
     }
 
-    @Test fun newSubscriptionHasNoCurrencyCategoryNotesOrAdvanceReminderControls() {
+    @Test fun newSubscriptionAllowsIndependentAdvanceReminders() {
         showSubscriptions()
         compose.onNodeWithContentDescription("添加订阅").performClick()
         compose.waitUntil(5000) { compose.waitForIdle(); !model.uiState.value.editor.isLoadingReminders }
         compose.onNodeWithText("订阅名称").assertExists()
         compose.onNodeWithText("金额").assertExists()
         compose.onNodeWithText("币种（ISO 4217，例如 CNY）").assertDoesNotExist()
-        compose.onNodeWithText("分类（可选）").assertDoesNotExist()
         compose.onNodeWithText("备注（可选）").assertDoesNotExist()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex) and hasAnyAncestor(isDialog()))
             .performScrollToNode(hasText("扣费当天 09:00 提醒"))
         compose.onNodeWithText("扣费当天 09:00 提醒").assertExists()
+        for (day in listOf(1, 3, 7, 3)) {
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex) and hasAnyAncestor(isDialog()))
+                .performScrollToNode(hasText("提前 $day 天"))
+            compose.onNodeWithText("提前 $day 天").performClick()
+        }
+        assertTrue(model.uiState.value.editor.reminderDays == setOf(1, 7))
+    }
+
+    @Test fun annualAnalysisShowsCalendarForecastAndMonthlyBreakdown() {
+        showSubscriptions()
+        compose.onNodeWithText("分析").performClick()
+        compose.onNodeWithText("全年预计").assertExists()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+            .performScrollToNode(hasText("月度趋势"))
+        compose.onNodeWithText("月度趋势").assertExists()
+    }
+
+    @Test fun monthlyQuoteShowsSavingsWithoutChangingRecordedCost() {
+        showSubscriptions()
+        compose.onNodeWithText("维护期间保留的订阅").performClick()
+        val scroll = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex) and hasAnyAncestor(isDialog()))
+        scroll.performScrollToNode(hasText("月付与年付对比"))
+        compose.onNodeWithText("月付与年付对比").performClick()
+        scroll.performScrollToNode(hasText("年付报价（CNY）"))
+        compose.onNodeWithText("年付报价（CNY）").performTextInput("150")
+        scroll.performScrollToNode(hasText("年付可省 ¥30.00"))
+        assertTrue(model.uiState.value.subscriptions.single().amountMinor == 1500L)
+        assertTrue(model.uiState.value.payments.isEmpty())
+    }
+
+    @Test fun billCalendarFiltersADayAndReturnsToTheWholeMonth() {
+        showSubscriptions()
+        compose.onNodeWithText("账单").performClick()
+        val scroll = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+        scroll.performScrollToNode(hasText("展开月历"))
+        compose.onNodeWithText("展开月历").performClick()
+        scroll.performScrollToNode(hasText("1"))
+        compose.onNodeWithText("1").performClick()
+        scroll.performScrollToNode(hasText("查看整月"))
+        compose.onNodeWithText("查看整月").performClick()
+        scroll.performScrollToNode(hasText("预计账单 · 1 笔"))
     }
 
     @Test fun monthlyStatementCanSwitchMonthsAndOpenTheActualSubscription() {

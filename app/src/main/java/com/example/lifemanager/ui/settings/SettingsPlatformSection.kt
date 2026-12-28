@@ -62,7 +62,10 @@ fun SettingsPlatformSection(enabled: Boolean = true) {
     fun launch(intent: Intent) {
         if (!actionsEnabled) return
         try { context.startActivity(intent) }
-        catch (_: ActivityNotFoundException) { message = "此设备未提供该设置入口，请在系统设置中找到本应用并调整权限。离线数据操作不受影响。" }
+        catch (_: ActivityNotFoundException) {
+            message = if (intent.action == Intent.ACTION_VIEW) "没有可用浏览器，无法打开发布页。"
+                else "此设备未提供该设置入口，请在系统设置中找到本应用并调整权限。离线数据操作不受影响。"
+        }
         catch (_: SecurityException) { message = "系统限制了此操作，请在系统设置中检查本应用权限。离线数据操作不受影响。" }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -116,6 +119,12 @@ fun SettingsPlatformSection(enabled: Boolean = true) {
                 OutlinedButton(onClick = { licenseAsset = "third-party-licenses.txt" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("查看离线第三方许可证", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 }
+                OutlinedButton(onClick = {
+                    launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LieerTsuki/Daybud/releases/latest")))
+                }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("在浏览器查看最新版本")
+                }
+                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = { TextButton(onClick = { showAbout = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("关闭关于") } },

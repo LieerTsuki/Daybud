@@ -48,6 +48,30 @@ class PlanWorkspaceComposeTest {
         compose.setContent { LifeManagerTheme { Box(Modifier.size(320.dp,640.dp)) { PlanWorkspace(list,f.model) } } }
         waitFor { list.uiState.value.isAvailable && f.model.uiState.value.isAvailable }
     }
+    @Test fun `checking a recurring item presents a date and does not silently end the series`() {
+        val day=java.time.LocalDate.of(2026,10,14)
+        f.repo.rows.value=listOf(Plan(id=7,title="每日跑步",priority=TodoPriority.HIGH,timeZone="Asia/Shanghai",
+            createdAt=f.now,updatedAt=f.now,timeMode=PlanTimeMode.ALL_DAY,allDayStartDate=day,allDayEndDate=day,
+            repeatRule=com.example.lifemanager.domain.model.ScheduleRepeatRule.DAILY))
+        show()
+        waitFor { list.uiState.value.rows.isNotEmpty() }
+        scroll(hasContentDescription("完成：每日跑步"))
+        compose.onNodeWithContentDescription("完成：每日跑步").performClick()
+        compose.onNodeWithText("仅完成本次").assertExists()
+        compose.onNodeWithText("完成整个系列").assertExists()
+        compose.onNodeWithText("跳过本次").assertExists()
+        compose.onNodeWithText("取消").performClick()
+        assertEquals(false,f.repo.rows.value.single().isCompleted)
+    }
+
+    @Test fun `week and today are accessible without replacing the quadrant board`() {
+        show()
+        compose.onNodeWithText("本周").performClick()
+        compose.onNodeWithContentDescription("下一周").assertExists()
+        compose.onNodeWithText("今天").performClick()
+        compose.onNodeWithText("今日安排").assertExists()
+    }
+
     @Test fun `quadrant add saves in selected manual quadrant and returns to board`() {
         show()
         waitFor { !list.uiState.value.isLoading }
@@ -101,7 +125,12 @@ class PlanWorkspaceComposeTest {
     @Test fun `date conversion keeps same ID tags and manually chosen quadrant`() {
         f.repo.rows.value=listOf(Plan(id=7,title="长期目标",priority=TodoPriority.MEDIUM,tagNames=listOf("保留标签"),timeZone="Asia/Shanghai",createdAt=f.now,updatedAt=f.now))
         show()
-        waitFor { !list.uiState.value.isLoading };scroll(hasText("长期目标"));compose.onNodeWithText("长期目标").performClick()
+        // The initial empty emission can finish before the fixture's replacement reaches the board.
+        waitFor { list.uiState.value.let { current ->
+            current.isAvailable && !current.isLoading && current.generation == f.token &&
+                current.rows.singleOrNull()?.plan?.let { it.id == 7L && it.title == "长期目标" } == true
+        } }
+        scroll(hasText("长期目标"));compose.onNodeWithText("长期目标").performClick()
         waitFor { f.model.uiState.value.detail?.id==7L }
         scroll(hasText("编辑计划"));compose.onNodeWithText("编辑计划").performClick()
         scroll(hasText("截止日期"));compose.onNodeWithText("截止日期").performClick()

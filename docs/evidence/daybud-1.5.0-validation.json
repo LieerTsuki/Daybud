@@ -1,0 +1,249 @@
+﻿{
+    "date":  "2026-12-28",
+    "status":  "release-candidate",
+    "versionName":  "1.5.0",
+    "versionCode":  20,
+    "baseline":  "1.4.3 / code19",
+    "room":  8,
+    "backup":  "V4",
+    "host":  {
+                 "task":  ":app:testDebugUnitTest",
+                 "suites":  126,
+                 "tests":  1333,
+                 "failures":  0,
+                 "errors":  0,
+                 "skipped":  0
+             },
+    "structureChecks":  24,
+    "jvmSyntheticVolume":  "Synthetic agenda with 1000 plans and 100 exceptions, JVM ns = 18052400",
+    "device":  {
+                   "platform":  "Owned API 35 x86_64 AVD",
+                   "passed":  84,
+                   "runs":  [
+                                "all8",
+                                "backup7"
+                            ],
+                   "cases":  [
+                                 "data.backup.BackupFilesDeviceTest.corruptOrDeletedInputCannotChangeDatabaseOrLeaveStagingFiles",
+                                 "data.backup.BackupFilesDeviceTest.roomSnapshotExportsReopensAndPreviewsV2WithoutChangingAnyCurrentState",
+                                 "data.backup.BackupMaintenanceDeviceTest.clearPreservesPreferencesInventoryAndSequencesAndAdvancesGenerationOnce",
+                                 "data.backup.BackupMaintenanceDeviceTest.insertFailureRollsBackRowsPreferencesGenerationInventoryAndSequences",
+                                 "data.backup.BackupMaintenanceDeviceTest.restoreRequiresVerifiedProtectionAndIndependentConfirmation",
+                                 "data.diary.DiaryMediaArchiveDeviceTest.deletedGallerySourcesKeepPrivateMediaAndFullV4RestoresDurableDiaryGraph",
+                                 "data.local.BackupSnapshotDeviceTest.v2RoundTripPreservesEverySeededColumnAndExcludesLocalTechnicalRows",
+                                 "data.local.BusinessMaintenanceConsumerDeviceTest.planDraftSurvivesCancelledMaintenanceAndOldActionsCannotEditReusedIdentity",
+                                 "data.local.BusinessMaintenanceConsumerDeviceTest.subscriptionReplacementInvalidatesDraftWithoutEditingRestoredSameId",
+                                 "data.local.DataGenerationDeviceTest.backgroundFirstInitializationAndGenerationPersistAcrossReopen",
+                                 "data.local.DataGenerationDeviceTest.cancellationRollsBackAndCommittedReplacementRejectsOldSameIdDraft",
+                                 "data.local.HabitDaoTest.duplicateDayIsStoredOnceAndDeletingHabitCascades",
+                                 "data.local.HabitDaoTest.editingHabitPreservesHistoricalRecord",
+                                 "data.local.HabitForestMigrationDeviceTest.productionFactoryUpgradesV6WithoutRewritingHabitsAndOldRecordsBecomeManualWater",
+                                 "data.local.HabitMigrationTest.migrationFrom2To3PreservesTodosAndCreatesHabitTables",
+                                 "data.local.MaintenanceConsumerDeviceTest.habitDraftSurvivesCancelAndOldRenderedActionsCannotTouchRestoredSameId",
+                                 "data.local.MaintenanceConsumerDeviceTest.settingsRestorePublishesFreshPreferencesAndRejectsOldRenderedTheme",
+                                 "data.local.SettingsMigrationDeviceTest.historicalV5EvidenceThenActualV6FactoryKeepsUnchangedCellsAndConvertsPreferences",
+                                 "data.local.SettingsMigrationDeviceTest.migrationFrom1To5RetainsTodoAndTagData",
+                                 "data.local.SettingsMigrationDeviceTest.migrationFrom2To5RetainsTodoAndTagData",
+                                 "data.local.SettingsMigrationDeviceTest.migrationFrom3To5RetainsTodoAndTagData",
+                                 "data.local.SettingsMigrationDeviceTest.migrationFrom4To5PreservesAllColumnsInAllTenBusinessTables",
+                                 "data.local.SubscriptionDaoTest.deletingSubscriptionCascadesPaymentsAndReminders",
+                                 "data.local.SubscriptionDaoTest.editingSubscriptionPreservesPaymentsAndReplacesReminderDays",
+                                 "data.local.SubscriptionDaoTest.invalidReminderRollsBackSubscriptionChange",
+                                 "data.local.SubscriptionMigrationTest.migrationFrom3To4PreservesHabitsAndCreatesSubscriptionTables",
+                                 "data.plan.PlanDaoDeviceTest.deletedEditorCannotRecreateRowOrCreateTags",
+                                 "data.plan.PlanDaoDeviceTest.deletingParentDetachesChildAndCascadesOnlyParentRelations",
+                                 "data.plan.PlanDaoDeviceTest.duplicateLinksAndDanglingOwnersAreRejectedWithoutLosingExistingRelations",
+                                 "data.plan.PlanDaoDeviceTest.editAndCompletionPreserveIdentityCreationTagsAndCancelledException",
+                                 "data.plan.PlanDaoDeviceTest.staleGenerationCannotSaveCompleteOrDeleteRestoredSameIdentity",
+                                 "data.plan.PlanMigrationDeviceTest.completeV5FieldsAndMapping",
+                                 "data.plan.PlanMigrationDeviceTest.finalSchemaFailureRestoresV4AndRemovesNewMetadata",
+                                 "data.plan.PlanMigrationDeviceTest.finalSchemaFailureRestoresV5",
+                                 "data.plan.PlanMigrationDeviceTest.historyV1",
+                                 "data.plan.PlanMigrationDeviceTest.historyV2",
+                                 "data.plan.PlanMigrationDeviceTest.historyV3",
+                                 "data.plan.PlanMigrationDeviceTest.historyV4",
+                                 "data.plan.PlanMigrationDeviceTest.historyV5",
+                                 "data.plan.PlanMigrationDeviceTest.inventoryDdlFailureRestoresHistoricalSource",
+                                 "data.plan.PlanMigrationDeviceTest.inventoryFinalSchemaFailureRestoresV4",
+                                 "data.plan.PlanMigrationDeviceTest.inventoryFinalSchemaFailureRestoresV5",
+                                 "data.plan.PlanMigrationDeviceTest.migratedInventoryPersistsAcrossBusinessDeletionAndReopen",
+                                 "data.plan.PlanMigrationDeviceTest.missingGenerationRejectsUpgradeWithoutReset",
+                                 "data.plan.PlanMigrationDeviceTest.newInstallationUsesV6DefaultsWithoutBusinessExamples",
+                                 "notification.WorkerMaintenanceDeviceTest.defaultWorkerFactoryUsesTheApplicationCoordinatorAlsoUsedByReceivers",
+                                 "notification.WorkerMaintenanceDeviceTest.drainingTheApplicationCoordinatorRejectsTheActualBackgroundWorker",
+                                 "ui.branding.LauncherBrandingDeviceTest.installedLauncherUsesNewNameAndExistingPackage",
+                                 "ui.branding.LauncherBrandingDeviceTest.normalAndRoundLaunchersLoadAdaptiveLayersWithoutSquareForeground",
+                                 "ui.branding.LauncherBrandingDeviceTest.themedIconHasTransparentFaceCutoutsAndSafeMargins",
+                                 "ui.diary.DiaryActivityDeviceTest.fiveTabsDraftAutosaveTabDepartureRecreationCompletionAndCalendar",
+                                 "ui.diary.DiaryPdfDeviceTest.longMixedScriptDiaryRendersAcrossNonblankPages",
+                                 "ui.diary.DiaryPickerDeviceTest.platformPickerImportsPhotoAndVideoAndPlayerPausesAndReleases",
+                                 "ui.habit.HabitForestDeviceTest.realHabitUiCreatesSelectedSpeciesAndRequiresManualWateringThenUndoRollsBack",
+                                 "ui.habit.InteractiveForestDeviceTest.sixTasksShareLandscapeAndRealTapsZoomWaterAndReplantPersistCorrectly",
+                                 "ui.navigation.LifeReviewDeviceTest.yearReportIsAReadableImageAndPdfWithoutEventNames",
+                                 "ui.navigation.TopLevelNavigationActivityTest.habitDraftSurvivesLegacyNotificationDepartureAndTabReturn",
+                                 "ui.navigation.TopLevelNavigationActivityTest.habitSubpageSurvivesSwitchesAndRecreation",
+                                 "ui.navigation.TopLevelNavigationActivityTest.legacyScheduleNotificationWaitsForBackupConsent",
+                                 "ui.navigation.TopLevelNavigationActivityTest.legacyTodoNotificationWaitsForBackupConsent",
+                                 "ui.navigation.TopLevelNavigationActivityTest.maintenanceRejectsNotificationAndLocksEveryDestination",
+                                 "ui.navigation.TopLevelNavigationActivityTest.repeatedTabCyclesReturnToUnifiedPlanRoot",
+                                 "ui.navigation.TopLevelNavigationActivityTest.settingsReturnAndSystemBackAreLockedDuringMaintenance",
+                                 "ui.navigation.TopLevelNavigationActivityTest.subscriptionDraftRequiresDecisionBeforeLegacyNotificationAndSurvivesRotation",
+                                 "ui.navigation.TopLevelNavigationActivityTest.subscriptionNotificationWaitsForBackupConsent",
+                                 "ui.plan.UnifiedPlanActivityDeviceTest.newPlanDraftSurvivesRecreationAndRequiresExplicitTabDeparture",
+                                 "ui.plan.UnifiedPlanActivityDeviceTest.quickAddFinishOneDayAndReopenThatOccurrence",
+                                 "ui.plan.UnifiedPlanActivityDeviceTest.realPlanUiKeepsIdentityThroughDateCompletionAndInlineMonthDetails",
+                                 "ui.plan.UnifiedPlanActivityDeviceTest.strictPlanNotificationWaitsForDraftAndIsConsumedAcrossRecreation",
+                                 "ui.plan.UnifiedPlanActivityDeviceTest.todayOpensLocalReportsAndSwitchesPeriods",
+                                 "ui.settings.AppPagePerformanceDeviceTest.unifiedDestinationsReachUsableControls",
+                                 "ui.settings.BackupPickerActivityTest.cancelledSystemSourcePickerKeepsSettingsAndReturnsToUsableActions",
+                                 "ui.settings.BackupPickerActivityTest.exportShowsPrivacyConsentThenLaunchesRealSystemDestinationPicker",
+                                 "ui.settings.DeviceAppearanceTest.privacySwitchAppliesToTheCurrentWindowAndSurvivesRecreation",
+                                 "ui.settings.SettingsActivityTest.themeSelectionAndStoredLegacyDatePreferenceSurviveActivityRecreation",
+                                 "ui.settings.SettingsPlatformSectionAccessibilityDeviceTest.darkThemeAtDoubleFontScaleKeepsActionsAndOfflineLicenseReaderUsable",
+                                 "ui.subscription.SubscriptionBillsDeviceTest.subscriptionFormDatePickerAndMonthlyBillsUseTheProductionDatabase",
+                                 "ui.subscription.SubscriptionScreenTest.addSubscriptionOpensEditableForm",
+                                 "ui.subscription.SubscriptionScreenTest.enteredSubscriptionIsSavedAndDisplayedWithoutSeedData",
+                                 "ui.subscription.SubscriptionScreenTest.subscriptionDetailsKeepYearMonthDayDespiteLegacyPreferenceWithoutRewritingDates",
+                                 "ui.todo.PlannerAccessibilityDeviceTest.darkNarrowUnifiedPageAtDoubleFontKeepsControlsReadable",
+                                 "ui.todo.PlannerAccessibilityDeviceTest.lightNarrowUnifiedPageAtDoubleFontKeepsControlsReadable",
+                                 "widget.DaybudWidgetDeviceTest.allFourProvidersAreRegisteredAndTheirRemoteViewsInflate",
+                                 "widget.DaybudWidgetDeviceTest.snapshotUsesActualStatusesAndCancelledDates"
+                             ]
+               },
+    "releaseSafetyTests":  17,
+    "releaseArtifact":  {
+                            "name":  "rizhiya-1.5.0.apk",
+                            "bytes":  12907184,
+                            "sha256":  "a600ae02fb70294197a6755efb3f9799c37c3fabc75a0a6bb03ba83c5572d227",
+                            "debuggable":  false,
+                            "zipalign16KiB":  true,
+                            "certificateSha256":  "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                            "legacyCertificateSha256":  "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                            "rotationMinSdk":  28,
+                            "signingReceipt":  "../../.tools/release-1.5.0/delivery/rizhiya-1.5.0.signing.json"
+                        },
+    "signedUpgrade":  {
+                          "status":  "passed",
+                          "platform":  "API35 x86_64 rooted isolated AVD",
+                          "before":  {
+                                         "versionName":  "1.4.3",
+                                         "versionCode":  19,
+                                         "uid":  10150,
+                                         "apkSha256":  "dd44607773201dd9bb91c5b044fae5dcc1fd9b4a84601fe2db9086a4566f4e19"
+                                     },
+                          "after":  {
+                                        "versionName":  "1.5.0",
+                                        "versionCode":  20,
+                                        "uid":  10150,
+                                        "apkSha256":  "a600ae02fb70294197a6755efb3f9799c37c3fabc75a0a6bb03ba83c5572d227"
+                                    },
+                          "schemaSha256":  "6ed41d81a09e390d540f985bf0f363d045fcf3c83eddf18a39f807cc1c7c6433",
+                          "tables":  25,
+                          "preservedTables":  {
+                                                  "android_metadata":  {
+                                                                           "rows":  1,
+                                                                           "sha256":  "b75020507f255a4045d7df8db986dd0206736f9357d605c63a69c44381f02787"
+                                                                       },
+                                                  "app_maintenance":  {
+                                                                          "rows":  1,
+                                                                          "sha256":  "5cbac499fd8bfedb0e0d57b2cd1c51ca9cbb4f58f98ef4bc92b36242e5a92bf7"
+                                                                      },
+                                                  "app_settings":  {
+                                                                       "rows":  1,
+                                                                       "sha256":  "9eadd1f200d40062ef6d4378c5b417ed3199513b73f7a17b0c8b3e96b877eac0"
+                                                                   },
+                                                  "diary_draft_media":  {
+                                                                            "rows":  0,
+                                                                            "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                        },
+                                                  "diary_drafts":  {
+                                                                       "rows":  0,
+                                                                       "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                   },
+                                                  "diary_entries":  {
+                                                                        "rows":  1,
+                                                                        "sha256":  "00f1d55b28cec0a686fbf6d4c4af9c8eef95158cbaadbde62491bca63fc1cc15"
+                                                                    },
+                                                  "diary_entry_media":  {
+                                                                            "rows":  0,
+                                                                            "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                        },
+                                                  "diary_media":  {
+                                                                      "rows":  0,
+                                                                      "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                  },
+                                                  "diary_review_sources":  {
+                                                                               "rows":  0,
+                                                                               "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                           },
+                                                  "diary_reviews":  {
+                                                                        "rows":  0,
+                                                                        "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                    },
+                                                  "habit_records":  {
+                                                                        "rows":  1,
+                                                                        "sha256":  "121f8b77b915178fcc4577e1e5bc64682aabb4a11099202cc7d1760eb4fd4b77"
+                                                                    },
+                                                  "habit_trees":  {
+                                                                      "rows":  1,
+                                                                      "sha256":  "9c4856c008e29dc21cfa73d66e7c685bc65dc0e9b189398b8a3ef252773dcab2"
+                                                                  },
+                                                  "habit_waterings":  {
+                                                                          "rows":  1,
+                                                                          "sha256":  "5cbac499fd8bfedb0e0d57b2cd1c51ca9cbb4f58f98ef4bc92b36242e5a92bf7"
+                                                                      },
+                                                  "habits":  {
+                                                                 "rows":  1,
+                                                                 "sha256":  "b50eb326f6933e1f1e99ca32aa9057125435a69d11adb29544c436cf69349373"
+                                                             },
+                                                  "plan_exceptions":  {
+                                                                          "rows":  1,
+                                                                          "sha256":  "7d03d90a9a4339d0914766e6708d3c22ce8b47e66f5832704ba8c495978d3cc6"
+                                                                      },
+                                                  "plan_legacy_refs":  {
+                                                                           "rows":  0,
+                                                                           "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                       },
+                                                  "plan_reminder_state":  {
+                                                                              "rows":  0,
+                                                                              "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                                                                          },
+                                                  "plan_tag_cross_ref":  {
+                                                                             "rows":  1,
+                                                                             "sha256":  "5cbac499fd8bfedb0e0d57b2cd1c51ca9cbb4f58f98ef4bc92b36242e5a92bf7"
+                                                                         },
+                                                  "plans":  {
+                                                                "rows":  3,
+                                                                "sha256":  "8ab882f466672e089256e238ca1e87f68637bb95e9a01263c91b7184cdd9da94"
+                                                            },
+                                                  "room_master_table":  {
+                                                                            "rows":  1,
+                                                                            "sha256":  "4591da267631942db7349165bb626746f60e6eae3865bf72fccb9956ace72078"
+                                                                        },
+                                                  "sqlite_sequence":  {
+                                                                          "rows":  8,
+                                                                          "sha256":  "9dc6dc7ed502297912c230dd809dac867401139a69f0de8f860e7d721aaa9a52"
+                                                                      },
+                                                  "subscription_payments":  {
+                                                                                "rows":  1,
+                                                                                "sha256":  "428e5435bfc1d67f142415949231a15884088008004af959cf9ebbce5134627d"
+                                                                            },
+                                                  "subscription_reminders":  {
+                                                                                 "rows":  2,
+                                                                                 "sha256":  "f12d380bca6ea12c0d1a6bf3df14c440eecbb6c2a328ac9cc60536a9b72f4b4a"
+                                                                             },
+                                                  "subscriptions":  {
+                                                                        "rows":  1,
+                                                                        "sha256":  "97c1d51343540bd38779d48e57fd0dc3e14c2bb65f524c749b0277cbdd0be91e"
+                                                                    },
+                                                  "tags":  {
+                                                               "rows":  1,
+                                                               "sha256":  "f15b4c98445fba42753f41062b32b7c6a76a3ff805525b1a05c2907a0a59fe4e"
+                                                           }
+                                              }
+                      },
+    "limitations":  [
+                        "本机没有 API 26/28 系统镜像，未执行这两个平台的真实覆盖升级",
+                        "未运行真机通知、不同桌面组件宿主和应用商店审核"
+                    ]
+}

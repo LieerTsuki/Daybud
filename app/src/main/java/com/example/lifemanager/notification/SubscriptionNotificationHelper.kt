@@ -45,7 +45,7 @@ object SubscriptionNotificationHelper {
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("订阅扣费提醒")
-            .setContentText("${subscription.appName} 今天扣费")
+            .setContentText("${subscription.appName} ${if (daysBefore == 0) "今天扣费" else "$daysBefore 天后扣费"}")
             .setContentIntent(openIntent)
             .setAutoCancel(true)
             .addExtras(Bundle().apply {
@@ -64,23 +64,25 @@ object SubscriptionNotificationHelper {
     private fun notificationTag(subscriptionId: Long, daysBefore: Int) = "subscription/$subscriptionId/$daysBefore"
 
     /** Target-only cleanup: never sweep the combined legacy channel or foreign cards. */
-    internal fun clearOwned(context: Context, current: DataGeneration, validIds: Set<Long>, disabled: Boolean = false) {
+    internal fun clearOwned(context: Context, current: DataGeneration, preferences: Map<Long, Set<Int>>) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.activeNotifications.filter { card ->
             val identity = owned(card) ?: return@filter false
-            disabled || identity.second != current.value || identity.first !in validIds ||
-                card.tag != notificationTag(identity.first, SubscriptionReminderRules.DUE_DAY)
+            val selected = preferences[identity.id] ?: return@filter true
+            identity.generation != current.value || !SubscriptionReminderRules.isSelected(identity.days, selected)
         }.forEach { manager.cancel(it.tag, it.id) }
     }
 
     internal fun cancelOwnedForId(context: Context, subscriptionId: Long) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.activeNotifications.filter { owned(it)?.first == subscriptionId }
+        manager.activeNotifications.filter { owned(it)?.id == subscriptionId }
             .forEach { manager.cancel(it.tag, it.id) }
     }
 
+    private data class CardIdentity(val id: Long, val generation: Long, val days: Int)
+
     @Suppress("DEPRECATION")
-    private fun owned(card: StatusBarNotification): Pair<Long, Long>? {
+    private fun owned(card: StatusBarNotification): CardIdentity? {
         if (card.id != 0 || card.notification.channelId != CHANNEL_ID) return null
         val pieces = card.tag?.split('/') ?: return null
         if (pieces.size != 3 || pieces[0] != "subscription") return null
@@ -91,6 +93,6 @@ object SubscriptionNotificationHelper {
         if (extras.get(ReminderNotifications.MODULE) != "subscription") return null
         val generation = extras.get(ReminderGeneration.EXTRA) as? Long ?: return null
         if (generation < 0) return null
-        return id to generation
+        return CardIdentity(id, generation, days)
     }
 }

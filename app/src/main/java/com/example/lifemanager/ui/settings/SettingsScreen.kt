@@ -81,6 +81,28 @@ internal fun PreferenceContent(state: PreferenceState, onThemeChanged: (ThemeMod
         }
         backupSection()
         SettingsPlatformSection(enabled = editable)
+        com.example.lifemanager.ui.theme.LocalAppearance.current?.let { appearance ->
+            SettingsGroup("本机显示与隐私") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.example.lifemanager.ui.theme.Accent.entries.forEach { accent ->
+                        FilterChip(appearance.accent == accent, { appearance.chooseAccent(accent) },
+                            label = { Text(accent.label) }, enabled = editable)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("紧凑四象限", Modifier.weight(1f))
+                    Switch(appearance.compact, appearance::useCompactBoard, enabled = editable,
+                        modifier = Modifier.semantics { contentDescription = "紧凑四象限" })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("隐藏后台预览并限制截屏", Modifier.weight(1f))
+                    Switch(appearance.secure, appearance::guardScreen, enabled = editable,
+                        modifier = Modifier.semantics { contentDescription = "隐藏后台预览并限制截屏" })
+                }
+                Text("仅保存在本机。开启后应用窗口会限制截屏和投屏，桌面组件、通知和导出文件仍可见。",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
         TextButton(onBack, enabled = !operationBusy && !state.isMaintaining, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text(backLabel)
         }

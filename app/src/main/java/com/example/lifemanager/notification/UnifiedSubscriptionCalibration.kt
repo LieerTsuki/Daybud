@@ -30,7 +30,7 @@ class UnifiedSubscriptionCalibration(private val context: Context, private val r
                 if (failure == null) failure = error else if (failure !== error) failure.addSuppressed(error)
             }
         }
-        attempt { SubscriptionNotificationHelper.clearOwned(context, expected, current.map { it.id }.toSet(), !enabled) }
+        attempt { SubscriptionNotificationHelper.clearOwned(context, expected, if (enabled) offsets else emptyMap()) }
         attempt { scheduler.cancelObsolete(if (enabled && !resetSystem) current.map { it.id }.toSet() else emptySet()) }
         for (item in current) attempt {
             if (!enabled) scheduler.cancelAll(item.id) else {

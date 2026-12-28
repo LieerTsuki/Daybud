@@ -47,17 +47,22 @@ class PlanViewModel(private val repository: PlanRepository, private val useCases
                     // Streams invalidate only. Never stamp a buffered DTO with a newer token.
                     merge(repository.observeAll().map { Unit }, repository.observeTags().map { Unit }).collect {
                         access.read({
-                            val plans = repository.observeAll().first()
+                            val (plans, exceptions) = repository.readCalendarSnapshot()
                             val tags = repository.observeTags().first()
-                            val exceptions = plans.filter { it.isScheduled }.associate { it.id to repository.getExceptions(it.id) }
-                            Snapshot(PlanListQuery.select(plans, context.filter, clock.instant(), context.zone, exceptions), tags)
+                            val now = clock.instant()
+                            Snapshot(PlanListQuery.select(plans, context.filter, now, context.zone, exceptions), tags,
+                                exceptions, now.atZone(context.zone).toLocalDate())
                         }) { token, fresh ->
                             if (state.value.generation != token) {
                                 operations.clear()
                                 state.value = PlanUiState(generation = token, filter = context.filter)
                             }
                             state.update { it.copy(rows = fresh.rows, tags = fresh.tags, filter = context.filter,
-                                isAvailable = true, isLoading = false, readError = null, displayZone = context.zone) }
+                                isAvailable = true, isLoading = false, readError = null, displayZone = context.zone,
+                                today = fresh.today, exceptions = fresh.exceptions,
+                                todayPriorities = if (it.today == fresh.today) it.todayPriorities.filter { id ->
+                                    fresh.rows.any { row -> row.plan.id == id }
+                                } else emptyList()) }
                         }
                     }
                 } catch (error: Exception) {
@@ -100,6 +105,50 @@ class PlanViewModel(private val repository: PlanRepository, private val useCases
                 }
             }
         }
+    }
+
+    fun changeOccurrence(row: PlanListRow, action: OccurrenceAction, rendered: DataGeneration?,
+        openDetached: ((Long, DataGeneration) -> Unit)? = null) {
+        val token = eventToken(rendered) ?: return
+        val id = row.plan.id
+        val date = row.occurrence?.occurrenceDate ?: return
+        val current = state.value
+        if (current.isLoading || id in operations || id in current.reminderFailures ||
+            current.rows.none { it.plan == row.plan } || !row.plan.isRepeating || row.plan.isCompleted) return
+        if (action == OccurrenceAction.RESTORE && row !in current.skipped) return
+        launchOperation(id, token) { operation ->
+            useCases.changeOccurrence(row.plan, date, action, token) { receipt ->
+                withContext(Dispatchers.Main.immediate) {
+                    operation.receipt = receipt
+                    if (owns(id, operation, token)) {
+                        state.update { old -> old.copy(
+                            reminderFailures = old.reminderFailures + (id to receipt),
+                            skipped = when (action) {
+                                OccurrenceAction.SKIP -> old.skipped + row
+                                OccurrenceAction.RESTORE -> old.skipped - row
+                                else -> old.skipped
+                            },
+                            message = when (action) {
+                                OccurrenceAction.COMPLETE -> "已完成 $date，可在原象限的已完成分组撤销"
+                                OccurrenceAction.SKIP -> "已跳过 $date"
+                                OccurrenceAction.RESTORE -> "已恢复 $date"
+                                OccurrenceAction.DEFER -> "本次已独立延期至 ${date.plusDays(1)}"
+                                OccurrenceAction.DETACH -> "已将 $date 拆为单独计划"
+                                OccurrenceAction.SPLIT -> "已从 $date 拆分为新系列"
+                            }
+                        ) }
+                        if (action == OccurrenceAction.DETACH || action == OccurrenceAction.SPLIT)
+                            openDetached?.invoke(receipt.planId, token)
+                    }
+                }
+            }
+        }
+    }
+
+    fun selectPriorities(ids: List<Long>, day: java.time.LocalDate, rendered: DataGeneration?) {
+        if (eventToken(rendered) == null || day != state.value.today || ids.size > 3 ||
+            ids.any { id -> state.value.rows.none { it.plan.id == id } }) return
+        state.update { it.copy(todayPriorities = ids.distinct()) }
     }
 
     fun retryReminders(id: Long, rendered: DataGeneration?) {
@@ -167,10 +216,15 @@ class PlanViewModel(private val repository: PlanRepository, private val useCases
     }
 
     fun retryRead() { refreshes.update { it + 1 } }
+    internal suspend fun exportReview(rendered: DataGeneration, write: () -> Unit) {
+        check(eventToken(rendered) != null)
+        access.run(rendered) { withContext(Dispatchers.IO) { write() } }
+    }
     fun refresh(displayZone: ZoneId = clock.zone) { zone.value = displayZone; retryRead() }
     fun dismissMessage() { state.update { it.copy(message = null) } }
 
     private data class ReadContext(val generation: DataGeneration, val phase: MaintenanceState, val filter: PlanFilter, val zone: ZoneId)
     private class ListOperation(var receipt: PlanWriteReceipt?)
-    private data class Snapshot(val rows: List<PlanListRow>, val tags: List<com.example.lifemanager.domain.model.Tag>)
+    private data class Snapshot(val rows: List<PlanListRow>, val tags: List<com.example.lifemanager.domain.model.Tag>,
+        val exceptions: Map<Long, List<PlanException>>, val today: java.time.LocalDate)
 }

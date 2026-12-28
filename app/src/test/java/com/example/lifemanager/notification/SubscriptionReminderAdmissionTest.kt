@@ -133,12 +133,35 @@ class SubscriptionReminderAdmissionTest {
         assertEquals(listOf(subscription.id), reminderReads)
         assertEquals(1, schedulerResolutions)
         assertTrue(alarmOperations > 0)
-        assertEquals(1, alarms.scheduledAlarms.size, "Valid delivery must rearm its automatic due-day alarm")
+        assertEquals(listOf(0, 1), alarms.scheduledAlarms.map {
+            shadowOf(assertNotNull(it.operation)).savedIntent.getIntExtra(SubscriptionReminderReceiver.EXTRA_DAYS_BEFORE, -1)
+        }.sorted(), "Valid delivery must rearm the due day and preserve the advance alarm")
         assertEquals(1, notifications.size(), "Current eligible Room row must still deliver")
         assertTrue(notifications.allNotifications.single().extras.getCharSequence("android.text")
             .toString().contains("current subscription"), "Notification must use the Room name")
         assertEquals(0, calibrationRequests)
         assertEquals(DataGeneration(37), admission.generations.current())
+    }
+
+    @Test fun advanceArrivalRechecksRoomPostsOnceAndRearmsBothOffsets(): Unit = runTest {
+        val current = saveDueSubscription().copy(nextBillingDate = LocalDate.now().plusDays(1))
+        repository.saveSubscription(current, setOf(1))
+        settleBroadcast(receive(current, 1))
+        assertEquals("current subscription 1 天后扣费",
+            notifications.allNotifications.single().extras.getCharSequence("android.text").toString())
+        assertEquals(2, alarms.scheduledAlarms.size)
+        settleBroadcast(receive(current, 1))
+        assertEquals(1, repositoryResolutions)
+        assertEquals(1, notifications.size())
+    }
+
+    @Test fun queuedAdvanceDoesNotPostAfterRoomSelectionWasCleared(): Unit = runTest {
+        val current = saveDueSubscription().copy(nextBillingDate = LocalDate.now().plusDays(1))
+        repository.saveSubscription(current, emptySet())
+        settleBroadcast(receive(current, 1))
+        assertEquals(0, notifications.size())
+        assertEquals(0, shadowOf(assertNotNull(alarms.scheduledAlarms.single().operation))
+            .savedIntent.getIntExtra(SubscriptionReminderReceiver.EXTRA_DAYS_BEFORE, -1))
     }
 
     private suspend fun saveDueSubscription(): Subscription {
@@ -153,7 +176,7 @@ class SubscriptionReminderAdmissionTest {
         return subscription.copy(id = repository.saveSubscription(subscription, setOf(1)))
     }
 
-    private fun TestScope.receive(subscription: Subscription): ShadowBroadcastPendingResult {
+    private fun TestScope.receive(subscription: Subscription, days: Int = 0): ShadowBroadcastPendingResult {
         // Observation delegates both queries to the actual repository; it supplies no fake rows.
         val observedRepository = object : SubscriptionRepository by repository {
             override suspend fun getSubscription(id: Long): Subscription? {
@@ -190,10 +213,10 @@ class SubscriptionReminderAdmissionTest {
             settingsProvider = { settings },
         )
         val intent = Intent("com.example.lifemanager.TEST_SUBSCRIPTION_ADMISSION")
-            .setData(Uri.parse(ReminderKey.subscriptionData(subscription.id, 0, subscription.nextBillingDate)))
+            .setData(Uri.parse(ReminderKey.subscriptionData(subscription.id, days, subscription.nextBillingDate)))
             .putExtra(ReminderGeneration.EXTRA, 37L)
             .putExtra(SubscriptionReminderReceiver.EXTRA_SUBSCRIPTION_ID, subscription.id)
-            .putExtra(SubscriptionReminderReceiver.EXTRA_DAYS_BEFORE, 0)
+            .putExtra(SubscriptionReminderReceiver.EXTRA_DAYS_BEFORE, days)
             .putExtra(SubscriptionReminderReceiver.EXTRA_DUE_DATE, subscription.nextBillingDate.toString())
         // Framework dispatch supplies a real PendingResult so quick finish is observable.
         val filter = IntentFilter(intent.action).apply { addDataScheme("lifemanager") }

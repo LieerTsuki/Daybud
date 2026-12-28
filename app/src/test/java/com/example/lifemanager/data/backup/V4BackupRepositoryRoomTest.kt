@@ -2,6 +2,9 @@ package com.example.lifemanager.data.backup
 
 import android.app.Application
 import com.example.lifemanager.data.diary.RoomDiaryRepository
+import com.example.lifemanager.data.plan.PlanRepositoryImpl
+import com.example.lifemanager.domain.model.ScheduleRepeatRule
+import com.example.lifemanager.domain.plan.*
 import com.example.lifemanager.domain.diary.*
 import java.time.Instant
 import com.example.lifemanager.data.local.V6RoomFixture
@@ -22,6 +25,38 @@ import kotlin.test.*
 @Config(sdk=[28],application=Application::class)
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class V4BackupRepositoryRoomTest {
+    @Test fun recurrenceActionsSurviveV4RestoreAndRejectOldGeneration(): Unit = runBlocking {
+        V6RoomFixture().use { fixture ->
+            val db = fixture.database
+            val maintenance = MaintenanceCoordinator(DataGenerationRepositoryImpl(db))
+            val clock = Clock.systemUTC()
+            val diary = RoomDiaryRepository(db, maintenance, clock)
+            val backup = V4BackupRepository(db, V2BackupRepositoryImpl(db, db.backupSnapshotDao()), diary)
+            val mutations = V4BackupMutationRepository(db, V2BackupMutationRepositoryImpl(db, db.backupSnapshotDao()), diary)
+            val repo = PlanRepositoryImpl(db, db.planDao(), clock)
+            val day = LocalDate.of(2026, 12, 28)
+            val old = DataGeneration(0)
+            val series = Plan(title = "阅读", timeZone = "Asia/Shanghai", createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH,
+                timeMode = PlanTimeMode.ALL_DAY, allDayStartDate = day, allDayEndDate = day, repeatRule = ScheduleRepeatRule.DAILY)
+            val id = repo.save(series, listOf("成长"), old)
+            val source = repo.get(id)!!
+            val completed = repo.changeOccurrence(source, day, OccurrenceAction.COMPLETE, old)
+            repo.changeOccurrence(source, day.plusDays(2), OccurrenceAction.SKIP, old)
+            repo.changeOccurrence(source, day.plusDays(1), OccurrenceAction.SPLIT, old)
+            val before = repo.readCalendarSnapshot()
+            val codec = V4BackupManifest()
+            val decoded = codec.decode(codec.encode(V2BackupFixtures.document(backup.snapshot()))).payload
+            mutations.clearBusinessData(old)
+            mutations.replace(DataGeneration(1), decoded)
+            assertEquals(before, repo.readCalendarSnapshot())
+            assertEquals(listOf("成长"), repo.get(completed)!!.tagNames)
+            assertTrue(repo.get(completed)!!.isCompleted)
+            assertFailsWith<StaleGenerationException> { repo.setCompleted(completed, false, old) }
+            repo.setCompleted(completed, false, DataGeneration(2))
+            assertFalse(repo.get(completed)!!.isCompleted)
+        }
+    }
+
     @Test fun mixedCloudExcerptAndSummaryReviewsSurviveManifestRestoreAndDeleteWithTheirSource():Unit=runBlocking {
         V6RoomFixture().use { fixture ->
             val db = fixture.database

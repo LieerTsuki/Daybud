@@ -30,10 +30,9 @@ class PlanStatisticsViewModel(private val repository:PlanRepository,private val 
                 try {
                     repository.observeAll().collect {
                         access.read({
-                            val plans=repository.observeAll().first()
+                            val (plans, exceptions) = repository.readCalendarSnapshot()
                             val now=clock.instant()
                             val statistics=PlanStatisticsRules.calculate(plans,now,context.zone)
-                            val exceptions=plans.filter { it.isRepeating }.associate { it.id to repository.getExceptions(it.id) }
                             Snapshot(statistics,PlanCalendarQuery.todayScheduledCount(plans,now,context.zone,exceptions),now.atZone(context.zone).toLocalDate())
                         }) { token,fresh -> state.update { it.copy(generation=token,statistics=fresh.statistics,todayScheduledCount=fresh.todayCount,
                             today=fresh.today,displayZone=context.zone,isAvailable=true,isLoading=false,readError=null) } }

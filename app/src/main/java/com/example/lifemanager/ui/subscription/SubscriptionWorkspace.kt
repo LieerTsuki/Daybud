@@ -2,6 +2,8 @@ package com.example.lifemanager.ui.subscription
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,11 +47,26 @@ internal fun SubscriptionWorkspace(state: SubscriptionUiState, model: Subscripti
         }
     }
     val month = YearMonth.parse(selectedMonth)
+    var showCalendar by rememberSaveable(generation?.value) { mutableStateOf(false) }
     val listTab = state.selectedTab == SubscriptionTab.LIST
-    val statementMonth = if (listTab) YearMonth.from(today) else month
-    val bill = remember(state.subscriptions, state.payments, statementMonth) {
-        runCatching { subscriptionBillMonth(state.subscriptions, state.payments, statementMonth) }.getOrNull()
+    val analysisTab = state.selectedTab == SubscriptionTab.ANALYSIS
+    var analysisYear by rememberSaveable(generation?.value) { mutableIntStateOf(today.year) }
+    val currencies = remember(state.subscriptions, state.payments) {
+        (state.subscriptions.map { it.currency } + state.payments.map { it.currency })
+            .distinct().sortedWith(compareBy<String> { it != "CNY" }.thenBy { it })
+            .ifEmpty { listOf("CNY") }
     }
+    var preferredCurrency by rememberSaveable(generation?.value) { mutableStateOf("CNY") }
+    val currency = preferredCurrency.takeIf { it in currencies } ?: currencies.first()
+    var selectedDay by rememberSaveable(generation?.value, currency, selectedMonth) { mutableStateOf<Int?>(null) }
+    val statementMonth = if (listTab) YearMonth.from(today) else month
+    val bill = if (analysisTab) null else remember(state.subscriptions, state.payments, statementMonth, currency) {
+        runCatching { subscriptionBillMonth(state.subscriptions, state.payments, statementMonth, currency) }.getOrNull()
+    }
+    val annual = if (analysisTab) remember(state.subscriptions, state.payments, today, analysisYear, currency) {
+        try { subscriptionYear(state.subscriptions, state.payments, today, analysisYear, currency) }
+        catch (_: ArithmeticException) { null }
+    } else null
     Scaffold(floatingActionButton = {
         if (listTab) FloatingActionButton(onClick = { if (enabled) model.openEditor(generation = generation) },
             modifier = Modifier.semantics { if (!enabled) disabled() },
@@ -61,7 +78,8 @@ internal fun SubscriptionWorkspace(state: SubscriptionUiState, model: Subscripti
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("订阅手账", style = MaterialTheme.typography.headlineMedium)
-                        Text("把固定支出，记得清清楚楚", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (state.isMaintaining) "数据维护中，请稍后；未提交的草稿会保留。" else "把固定支出，记得清清楚楚",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
                         Icon(Icons.Outlined.CreditCard, null, Modifier.padding(12.dp).size(28.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -74,7 +92,11 @@ internal fun SubscriptionWorkspace(state: SubscriptionUiState, model: Subscripti
                         val selected = state.selectedTab == tab
                         Tab(selected, { model.selectTab(tab) }, modifier = Modifier.weight(1f).padding(4.dp)
                             .clip(RoundedCornerShape(12.dp)).background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer),
-                            text = { Text(if (tab == SubscriptionTab.LIST) "订阅" else "账单") })
+                            text = { Text(when (tab) {
+                                SubscriptionTab.LIST -> "订阅"
+                                SubscriptionTab.STATS -> "账单"
+                                SubscriptionTab.ANALYSIS -> "分析"
+                            }) })
                     }
                 }
             }
@@ -86,7 +108,29 @@ internal fun SubscriptionWorkspace(state: SubscriptionUiState, model: Subscripti
                 }
             } }
             if (state.isLoading) item(key = "loading") { CircularProgressIndicator() }
-            if (state.isMaintaining) item(key = "maintenance") { Text("数据维护中，请稍后；未提交的草稿会保留。") }
+            if (currencies.size > 1) item(key = "currency") {
+                Column {
+                    Text("金额按币种分开统计，不做汇率换算", style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        currencies.forEach { code -> FilterChip(selected = currency == code,
+                            onClick = { preferredCurrency = code }, label = { Text(code) }) }
+                    }
+                }
+            }
+            if (analysisTab) {
+                item(key = "year") {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton({ analysisYear-- }, enabled = analysisYear > 1900) { Text("‹ 上年") }
+                        Text("${analysisYear}年 · $currency", style = MaterialTheme.typography.titleMedium)
+                        TextButton({ analysisYear++ }, enabled = analysisYear < 2100) { Text("下年 ›") }
+                    }
+                }
+                if (state.isAvailable && state.hasSubscriptionData && state.hasPaymentData) {
+                    if (annual != null) subscriptionAnalysis(annual, currency, today.year == analysisYear)
+                    else item { Text("年度金额超出支持范围，请检查订阅或扣费记录。", color = MaterialTheme.colorScheme.error) }
+                }
+                return@LazyColumn
+            }
             if (!listTab) item(key = "month") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton({ selectedMonth = month.minusMonths(1).toString() }, enabled = month.year > 1900,
@@ -98,7 +142,7 @@ internal fun SubscriptionWorkspace(state: SubscriptionUiState, model: Subscripti
             }
             if (state.isAvailable && state.hasSubscriptionData && state.hasPaymentData) {
                 if (bill != null) item(key = "summary") {
-                    SubscriptionMonthSummary(bill, today, listTab, state.subscriptions.count { it.isActive && it.currency == "CNY" })
+                    SubscriptionMonthSummary(bill, today, listTab, state.subscriptions.count { it.isActive && it.currency == currency })
                 } else item(key = "overflow") { Text("账单金额超出支持范围，请编辑订阅后重试。", color = MaterialTheme.colorScheme.error) }
             }
             if (listTab) {
@@ -118,30 +162,52 @@ internal fun SubscriptionWorkspace(state: SubscriptionUiState, model: Subscripti
                     SubscriptionCard(subscription, today, enabled) { model.openDetail(subscription.id, generation) }
                 }
             } else if (bill != null && state.isAvailable) {
+                val day = if (showCalendar) selectedDay?.takeIf { it in 1..month.lengthOfMonth() } else null
+                val dueEntries = if (day == null) bill.entries else bill.entries.filter { it.date.dayOfMonth == day }
+                val recorded = if (day == null) bill.payments else bill.payments.filter { it.paidAt.dayOfMonth == day }
+                item(key = "calendar-toggle") {
+                    TextButton({
+                        showCalendar = !showCalendar
+                        selectedDay = null
+                    }) { Text(if (showCalendar) "收起月历" else "展开月历") }
+                }
+                if (showCalendar) {
+                    item(key = "calendar") { SubscriptionCalendar(bill, today, day) { selectedDay = it } }
+                    if (day != null) item(key = "calendar-day") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(displayDate(bill.month.atDay(day)), modifier = Modifier.weight(1f))
+                            TextButton({ selectedDay = null }) { Text("查看整月") }
+                        }
+                        Text("预计 ${moneyText(dueEntries.sumOf { it.subscription.amountMinor }, currency)}  ·  实付 ${moneyText(recorded.sumOf { it.amountMinor }, currency)}")
+                    }
+                }
                 item(key = "bill-title") {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("预计账单 · ${bill.entries.size} 笔", style = MaterialTheme.typography.titleMedium)
+                        Text("预计账单 · ${dueEntries.size} 笔", style = MaterialTheme.typography.titleMedium)
                         Text("按当前订阅推算，实际扣费以记录为准", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (bill.entries.isEmpty()) item(key = "bill-empty") { BillEmptyCard("这个月没有预计账单", "换个月份看看，或添加一项新订阅") }
-                bill.entries.groupBy { it.date }.forEach { (date, entries) ->
+                if (dueEntries.isEmpty()) item(key = "bill-empty") {
+                    if (day != null) Text("这天没有预计账单")
+                    else BillEmptyCard("这个月没有预计账单", "换个月份看看，或添加一项新订阅")
+                }
+                dueEntries.groupBy { it.date }.forEach { (date, entries) ->
                     item(key = "bill-date-$date") { BillDateHeading(date, today) }
                     items(entries, key = { "bill-${it.subscription.id}-${it.date}" }) { entry ->
                         BillEntryCard(entry, enabled) { model.openDetail(entry.subscription.id, generation) }
                     }
                 }
-                item(key = "actual-title") { Text("实际扣费记录 · ${bill.payments.size} 笔", style = MaterialTheme.typography.titleMedium) }
-                if (bill.payments.isEmpty()) item(key = "actual-empty") {
+                item(key = "actual-title") { Text("实际扣费记录 · ${recorded.size} 笔", style = MaterialTheme.typography.titleMedium) }
+                if (recorded.isEmpty()) item(key = "actual-empty") {
                     Text("还没有实际扣费记录，可在订阅详情中记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                items(bill.payments, key = { "payment-${it.id}" }) { payment ->
+                items(recorded, key = { "payment-${it.id}" }) { payment ->
                     Card(onClick = { model.openDetail(payment.subscriptionId, generation) }, enabled = enabled,
                         modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Column(Modifier.padding(16.dp)) {
                             Text(state.subscriptions.firstOrNull { it.id == payment.subscriptionId }?.appName ?: "历史订阅", style = MaterialTheme.typography.titleMedium)
-                            Text("${displayDate(payment.paidAt)} · 已记录 ${moneyText(payment.amountMinor)}")
+                            Text("${displayDate(payment.paidAt)} · 已记录 ${moneyText(payment.amountMinor, payment.currency)}")
                         }
                     }
                 }

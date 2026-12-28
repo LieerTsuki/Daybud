@@ -59,7 +59,7 @@ private fun boundedOffset(offset: Offset, width: Float, height: Float, worldHeig
 
 @Composable
 internal fun ForestScene(entries: List<ForestPlanting>, selectedId: Long?, focusRequest: Pair<Long, Int>?, enabled: Boolean,
-    generation: DataGeneration?, onSelect: (Long) -> Unit) {
+    generation: DataGeneration?, light: ForestLight, onSelect: (Long) -> Unit) {
     val density = LocalDensity.current.density
     val fontScale = LocalDensity.current.fontScale
     val textMeasurer = rememberTextMeasurer()
@@ -68,13 +68,14 @@ internal fun ForestScene(entries: List<ForestPlanting>, selectedId: Long?, focus
     val labelHeight = remember(names, density, fontScale, labelStyle) {
         (names.maxOfOrNull { textMeasurer.measure(it, labelStyle, maxLines = 1).size.height } ?: 16) / density + 4f
     }
-    val dark = MaterialTheme.colorScheme.background.red < .5f
+    val darkTheme = MaterialTheme.colorScheme.background.red < .5f
+    val dark = darkTheme || light.night
     var zoom by remember(generation) { mutableFloatStateOf(1f) }
     var pan by remember(generation) { mutableStateOf(Offset.Zero) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(410.dp).clip(RoundedCornerShape(28.dp))
-            .background(if (dark) Color(0xFF213C37) else Color(0xFFF1F7EA)).testTag("shared_forest")
-            .semantics { contentDescription = "所有任务共同生长的森林"; stateDescription = "${entries.size}棵树，缩放${(zoom * 100).roundToInt()}%" }) {
+            .background(light.ground(darkTheme)).testTag("shared_forest")
+            .semantics { contentDescription = "所有任务共同生长的森林"; stateDescription = "${entries.size}棵树，${light.label}，缩放${(zoom * 100).roundToInt()}%" }) {
             val width = maxWidth.value
             val height = maxHeight.value
             val baseScale = width / WorldWidth
@@ -129,7 +130,7 @@ internal fun ForestScene(entries: List<ForestPlanting>, selectedId: Long?, focus
             }) {
                 Canvas(Modifier.fillMaxSize()) {
                     translate(offset.x * density, offset.y * density) {
-                        scale(sceneScale * density, sceneScale * density, Offset.Zero) { drawForestLandscape(worldHeight, dark) }
+                        scale(sceneScale * density, sceneScale * density, Offset.Zero) { drawForestLandscape(worldHeight, light, darkTheme) }
                     }
                 }
                 entries.forEachIndexed { index, entry ->
@@ -174,8 +175,8 @@ internal fun ForestScene(entries: List<ForestPlanting>, selectedId: Long?, focus
             }
             Surface(Modifier.align(Alignment.TopStart).padding(16.dp), shape = RoundedCornerShape(16.dp),
                 color = if (dark) Color(0xDD294D40) else Color(0xDFFFFBED)) {
-                Text("日子芽森林", Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("日子芽森林 · ${light.label}", Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    style = MaterialTheme.typography.labelLarge, color = if (dark) Color(0xFFF4F0DA) else Color(0xFF285B48))
             }
             Row(Modifier.align(Alignment.BottomEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CameraButton("−", "缩小森林", enabled && zoom > 1f) { changeZoom(zoom / 1.3f) }

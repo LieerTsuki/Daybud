@@ -43,6 +43,9 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
     val prefs=settings.uiState.collectAsStateWithLifecycle().value
     val operation=backup.uiState.collectAsStateWithLifecycle().value
     val sub=subscriptions.uiState.collectAsStateWithLifecycle().value
+    val habitState=habits.uiState.collectAsStateWithLifecycle().value
+    val board=list.uiState.collectAsStateWithLifecycle().value
+    LaunchedEffect(state.destination, board.today) { habits.refreshTime() }
     val diaryState=diary?.uiState?.collectAsStateWithLifecycle()?.value
     val planNavigationEditor=remember(editor) { PlanNavigationEditorAdapter(editor) }
     val subscriptionNavigationEditor=remember(subscriptions) { SubscriptionNavigationEditorAdapter(subscriptions) }
@@ -96,9 +99,23 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
                     }
                     Box(Modifier.weight(1f)) { pages.SaveableStateProvider(state.destination.name) {
                         when(state.destination) {
-                            V1Destination.PLAN->PlanWorkspace(list,editor,calendar)
+                            V1Destination.PLAN->PlanWorkspace(list,editor,calendar) {
+                                val generation = state.generation
+                                if (generation != null && generation == board.generation && !state.isMaintaining) {
+                                    TodaySummary(board.today, generation, habitState, habits, list, board, sub, diaryState, enabled) {
+                                        if (liveNavigationAllowed()) navigation.requestDestination(it, stamp)
+                                    }
+                                }
+                            }
                             V1Destination.HABIT->HabitScreen(habits)
-                            V1Destination.DIARY->if(diary!=null) DiaryScreen(diary,enabled)
+                            V1Destination.DIARY->if(diary!=null) {
+                                val footprints = remember(board, habitState, sub, diaryState?.today, diaryState?.stamp?.generation, state.generation) {
+                                    diaryState?.takeIf { it.stamp.generation == state.generation }?.let {
+                                        todayFootprints(it.today, state.generation, board, habitState, sub)
+                                    }
+                                }
+                                DiaryScreen(diary,enabled,footprints)
+                            }
                             V1Destination.SUBSCRIPTION->SubscriptionScreen(subscriptions)
                             V1Destination.SETTINGS->V1SettingsScreen(settings,backup,
                                 onBack={ if(liveNavigationAllowed())navigation.requestDestination(V1Destination.PLAN,stamp) },
