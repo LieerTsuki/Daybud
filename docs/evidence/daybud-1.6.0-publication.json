@@ -1,0 +1,34 @@
+{
+  "version": "v1.6.0",
+  "code": 21,
+  "tagCommit": "491e2008e5edbdfff57d07fa3aecb82c92cf6d24",
+  "publishedAt": "2026-12-29T09:01:38Z",
+  "url": "https://github.com/LieerTsuki/Daybud/releases/tag/v1.6.0",
+  "latest": true,
+  "downloads": [
+    {
+      "name": "rizhiya-1.6.0.apk",
+      "sha256": "031a86b5d8ce86a2e44ab3f09b262619d625f1c7718b7c918e5f829ab925a20c",
+      "size": 13038256,
+      "url": "https://github.com/LieerTsuki/Daybud/releases/download/v1.6.0/rizhiya-1.6.0.apk"
+    },
+    {
+      "name": "SIGNING.json",
+      "sha256": "f79c60b3be08f557704c9a8b30348010b0df6d4b3c167bac15a137f8905b2463",
+      "size": 6556,
+      "url": "https://github.com/LieerTsuki/Daybud/releases/download/v1.6.0/SIGNING.json"
+    },
+    {
+      "name": "UPDATE.md",
+      "sha256": "8674fe1ae3c4bd9c2ae3eda138e9621f2e4eca1dfc68d0cf33221407e1fce8c0",
+      "size": 1130,
+      "url": "https://github.com/LieerTsuki/Daybud/releases/download/v1.6.0/UPDATE.md"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "sha256": "ab148b38c9ccd7bbeb9b0038d3dee4a0913e629e5398c1b15e19f09339e049b5",
+      "size": 239,
+      "url": "https://github.com/LieerTsuki/Daybud/releases/download/v1.6.0/SHA256SUMS.txt"
+    }
+  ]
+}

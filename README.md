@@ -4,17 +4,17 @@
 
 ## 当前版本与正式下载
 
-**当前正式版 1.5.0 / code20，2026-12-28 发布。** 接入重复计划按次处理、今天与生活回顾、日记增强、习惯成长、订阅分析、桌面组件和本机显示偏好。重复计划按次完成后，原日期保留灰色记录，撤销后恢复原象限颜色。
+**当前正式版 1.6.0 / code21，2026-12-29 发布。** 在 1.5.0 的计划、今天、日记、习惯、订阅与桌面组件基础上，新增番茄专注、长期目标、未来书信、纪念日倒数、纪念林、V5 备份和 Room 8 → 9 迁移。
 
-[下载 1.5.0 正式 APK](https://github.com/LieerTsuki/Daybud/releases/download/v1.5.0/rizhiya-1.5.0.apk) · [1.5.0 版本说明](https://github.com/LieerTsuki/Daybud/releases/tag/v1.5.0) · [本次更新内容](CHANGELOG.md) · [发布验收](docs/daybud-1.5.0-acceptance.md) · [历史版本与验收记录](README.history.md)
+[下载 1.6.0 正式 APK](https://github.com/LieerTsuki/Daybud/releases/download/v1.6.0/rizhiya-1.6.0.apk) · [1.6.0 版本说明](https://github.com/LieerTsuki/Daybud/releases/tag/v1.6.0) · [本次更新内容](CHANGELOG.md) · [发布验收](docs/daybud-1.6.0-acceptance.md) · [历史版本与验收记录](README.history.md)
 
-已在 API 35 x86_64 独立模拟器验证从 1.4.3 覆盖升级，25 张表、Room 版本、schema 和应用 UID 保持一致。正式 APK、UPDATE.md、SIGNING.json 和 SHA256SUMS.txt 已通过公开下载链接回下载核对，见[公开发布回执](docs/evidence/daybud-1.5.0-publication.json)。
+已在 API 35 x86_64 隔离模拟器验证从 1.5.0 覆盖升级，旧数据表、Room 版本、schema 和应用 UID 保持一致。正式 APK、UPDATE.md、SIGNING.json 和 SHA256SUMS.txt 已通过公开下载链接回下载核对，见[公开发布回执](docs/evidence/daybud-1.6.0-publication.json)。
 
 ## 本版已包含
 
 本版已接入重复计划按次处理、今天和周安排、中文快记、习惯补卡与成长档案、日记足迹和月度 PDF、订阅提前提醒与费用分析、生活回顾、桌面组件与本机显示偏好。实现范围和限制见[更新内容](CHANGELOG.md)、[功能清单](docs/daybud-roadmap.md)与[发布验收](docs/daybud-1.5.0-acceptance.md)。
 
-## 1.6.0 成长工具（验证中）
+## 1.6.0 成长工具（已发布）
 
 「计划 → 今天」新增番茄专注、长期目标、未来书信和纪念日倒数。「打卡 → 统计」新增纪念林。V5 备份包含成长工具，**导出文件含明文书信**，请妥善保管。详见[升级与验证说明](docs/daybud-1.6.0-acceptance.md)。
 
@@ -51,9 +51,9 @@
 
 ## 保存数据与换机
 
-定期到“设置”导出完整备份。当前沿用 **Room8 / V4完整归档**，包含计划、打卡、订阅、日记、草稿、日记附件与设置，保留历史兼容字段。1.5.0 不升级数据库结构或备份格式。
+定期到“设置”导出完整备份。当前沿用 **Room8 / V4完整归档**，包含计划、打卡、订阅、日记、草稿、日记附件与设置，保留历史兼容字段。1.6.0 将 Room 8 升级到 9，并将完整备份升级为 V5。旧版 V1 至 V4 仍可恢复，成长记录会保留在本机并解除旧关联。
 
-恢复前会校验文件，并要求保存当前数据的保护备份和独立确认；恢复是完整替换，不合并。备份文件未加密，SHA256校验不等于加密，请保存在可信位置。换机后在新手机恢复归档，手机之间不会自动同步。[备份格式与兼容说明](docs/backup-format-v4.md)
+恢复前会校验文件，并要求保存当前数据的保护备份和独立确认；恢复是完整替换，不合并。备份文件未加密，SHA256校验不等于加密，请保存在可信位置。换机后在新手机恢复归档，手机之间不会自动同步。[备份格式与兼容说明](docs/backup-format-v5.md)
 
 ## 开发与构建
 
