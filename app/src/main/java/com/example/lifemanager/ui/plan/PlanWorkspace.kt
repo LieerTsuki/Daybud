@@ -21,6 +21,7 @@ import java.time.LocalDate
 /** One board with an optional inline month; detail/editor retain the same guarded owners. */
 @Composable
 fun PlanWorkspace(list: PlanViewModel, editor: PlanEditorViewModel, calendar: PlanCalendarViewModel? = null,
+    onFocus: ((Long) -> Unit)? = null,
     todayContent: @Composable () -> Unit = {}) {
     val state = editor.uiState.collectAsStateWithLifecycle().value
     val month = if (calendar != null) calendar.uiState.collectAsStateWithLifecycle().value else null
@@ -82,7 +83,7 @@ fun PlanWorkspace(list: PlanViewModel, editor: PlanEditorViewModel, calendar: Pl
                         else list.setCompleted(row.plan.id, !row.plan.isCompleted, rendered)
                     }
                 }, { plan -> if (liveBoardAllowed()) moving = plan },
-                { if (liveBoardAllowed()) list.selectPriorities(it, board.today, rendered) }, todayContent)
+                { if (liveBoardAllowed()) list.selectPriorities(it, board.today, rendered) }, onFocus, todayContent)
         }
         if (calendar != null && month != null) {
             item(key = "month-toggle") {

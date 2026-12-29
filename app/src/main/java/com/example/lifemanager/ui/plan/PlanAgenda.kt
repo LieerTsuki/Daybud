@@ -81,7 +81,7 @@ internal fun availability(day: LocalDate, rows: List<PlanListRow>, zone: ZoneId)
 internal fun LazyListScope.agendaContent(tab: AgendaTab, offset: Int, query: String, result: AgendaResult?,
     state: PlanUiState, move: (Int) -> Unit, search: (String) -> Unit, open: (Long) -> Unit,
     act: (PlanListRow) -> Unit, reschedule: (Plan) -> Unit, select: (List<Long>) -> Unit,
-    todayContent: @Composable () -> Unit) {
+    onFocus: ((Long) -> Unit)?, todayContent: @Composable () -> Unit) {
     if (tab == AgendaTab.SEARCH) item {
         PlanInput("查找计划", query, true, hint = "输入计划名称、备注、地点、参与人或标签", onChange = search)
     } else item {
@@ -121,6 +121,10 @@ internal fun LazyListScope.agendaContent(tab: AgendaTab, offset: Int, query: Str
                         Text(plan.title, color = if (done) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
                             textDecoration = if (done) TextDecoration.LineThrough else null)
                         Text(planTimeSummary(row), style = MaterialTheme.typography.bodySmall)
+                        if (!done && onFocus != null) {
+                            TextButton({ onFocus(plan.id) }, enabled = enabled,
+                                modifier = Modifier.semantics { contentDescription = "开始专注 · ${plan.title}" }) { Text("专注") }
+                        }
                     }
                     if (!done && !plan.isRepeating) {
                         TextButton({ reschedule(plan) }, enabled = enabled) { Text("改期") }
@@ -146,7 +150,7 @@ internal fun LazyListScope.agendaContent(tab: AgendaTab, offset: Int, query: Str
         entries(rows, day.toString())
     }
     if (tab == AgendaTab.DAY && offset == 0) {
-        item { todayContent() }
+        item(key = "today-content") { todayContent() }
         val start = state.today.atStartOfDay(state.displayZone).toInstant()
         val overdue = state.rows.filter { PlanStatisticsRules.isOverdue(it.plan, start) }
         if (overdue.isNotEmpty()) {

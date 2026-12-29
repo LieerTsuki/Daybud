@@ -1,6 +1,9 @@
 package com.example.lifemanager.data.backup
 
 import android.app.Application
+import com.example.lifemanager.data.growth.GrowthStorage
+import com.example.lifemanager.domain.growth.*
+import com.example.lifemanager.notification.events
 import com.example.lifemanager.data.diary.RoomDiaryRepository
 import com.example.lifemanager.data.plan.PlanRepositoryImpl
 import com.example.lifemanager.domain.model.ScheduleRepeatRule
@@ -25,6 +28,39 @@ import kotlin.test.*
 @Config(sdk=[28],application=Application::class)
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class V4BackupRepositoryRoomTest {
+    @Test fun growthRoundTripClearAndOlderFormatsPreserveDetachedData() = runBlocking {
+        V6RoomFixture().use { fixture ->
+            val db = fixture.database
+            val diary = RoomDiaryRepository(db, MaintenanceCoordinator(DataGenerationRepositoryImpl(db)), Clock.systemUTC())
+            val backup = V4BackupRepository(db, V2BackupRepositoryImpl(db, db.backupSnapshotDao()), diary)
+            val mutations = V4BackupMutationRepository(db, V2BackupMutationRepositoryImpl(db, db.backupSnapshotDao()), diary)
+            val day = LocalDate.of(2026, 12, 29)
+            val sample = GrowthSnapshot(
+                goals = listOf(LongTermGoal(1, "目标", "", day, 100, 1, generation = 0)),
+                anniversaries = listOf(Anniversary(2, "纪念日", day.plusDays(3), true, "", 2, advance = 3)),
+                focusHistory = listOf(FocusSession(3, "测试", null, 1, 30, 60, FocusStatus.COMPLETED, rewarded = true)),
+                watering = mapOf(1L to 1), reminders = true)
+            GrowthStorage.write(db, sample)
+            val doc = V2BackupFixtures.document(backup.snapshot())
+            val codec = V4BackupManifest()
+            val raw = codec.encode(doc)
+            val decoded = codec.decode(raw)
+            assertEquals(sample, decoded.payload.growth)
+            assertFailsWith<BackupValidationException> {
+                codec.decode(raw.decodeToString().replace("目标", "篡改").toByteArray())
+            }
+            val old = codec.decode(codec.encode(doc.copy(payload = doc.payload.copy(growth = null))))
+            mutations.replace(DataGeneration(0), old.payload)
+            assertEquals(sample.relink(null), GrowthStorage.read(db))
+            mutations.clearBusinessData(DataGeneration(1))
+            assertEquals(GrowthSnapshot(), GrowthStorage.read(db))
+            mutations.replace(DataGeneration(2), decoded.payload)
+            assertEquals(sample.relink(3L), GrowthStorage.read(db))
+            val due = sample.events(Instant.parse("2026-12-29T00:00:00Z").toEpochMilli())
+            assertEquals(Instant.parse("2026-12-29T01:00:00Z").toEpochMilli(), due.single { it.key == "before2" }.time)
+        }
+    }
+
     @Test fun recurrenceActionsSurviveV4RestoreAndRejectOldGeneration(): Unit = runBlocking {
         V6RoomFixture().use { fixture ->
             val db = fixture.database

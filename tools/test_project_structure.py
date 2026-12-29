@@ -54,16 +54,16 @@ class StructureChecksTest(unittest.TestCase):
 
     def database_fixture(self):
         self.source("data/local/LifeManagerDatabase.kt", """
-            @Database(version = 8, exportSchema = true)
+            @Database(version = 9, exportSchema = true)
             class LifeManagerDatabase {
                 val LEGACY_MIGRATIONS = arrayOf(Migration(1, 2), Migration(2, 3), Migration(3, 4), Migration(4, 5))
-                val MIGRATIONS = LEGACY_MIGRATIONS + arrayOf(PlanMigration(), HabitForestMigration(), DiaryMigration())
+                val MIGRATIONS = LEGACY_MIGRATIONS + arrayOf(PlanMigration(), HabitForestMigration(), DiaryMigration(), GrowthMigration())
             }
         """)
-        for name, start in (("PlanMigration", 5), ("HabitForestMigration", 6), ("DiaryMigration", 7)):
+        for name, start in (("PlanMigration", 5), ("HabitForestMigration", 6), ("DiaryMigration", 7), ("GrowthMigration", 8)):
             self.source(f"data/local/migration/{name}.kt", f"class {name} : Migration({start}, {start + 1})")
         self.source("data/local/LifeManagerDatabaseFactory.kt", "Room.databaseBuilder(context, LifeManagerDatabase::class.java, name).addMigrations(*LifeManagerDatabase.MIGRATIONS).build()")
-        for version in range(2, 9):
+        for version in range(2, 10):
             self.write(f"app/schemas/com.example.lifemanager.data.local.LifeManagerDatabase/{version}.json", '{"database":{"version":' + str(version) + '}}')
 
     def test_current_database_is_accepted(self):

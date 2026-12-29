@@ -301,8 +301,9 @@ private fun HabitStats(
 ) {
     val statistics = state.statistics
     if (statistics == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("创建习惯后即可查看打卡统计。", textAlign = TextAlign.Center)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+            item { com.example.lifemanager.ui.growth.MemorialForest(canWrite) }
+            item { Text("创建习惯后即可查看打卡统计。", textAlign = TextAlign.Center) }
         }
         return
     }
@@ -312,6 +313,7 @@ private fun HabitStats(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         forestSection(state, onWaterTree, onPlantTree)
+        item { com.example.lifemanager.ui.growth.MemorialForest(canWrite) }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.habits, key = { it.id }) { habit ->

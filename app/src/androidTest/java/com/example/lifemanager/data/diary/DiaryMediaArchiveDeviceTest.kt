@@ -1,6 +1,8 @@
 package com.example.lifemanager.data.diary
 
 import android.content.ContentValues
+import com.example.lifemanager.domain.growth.*
+import com.example.lifemanager.data.growth.GrowthStorage
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -120,6 +122,14 @@ class DiaryMediaArchiveDeviceTest {
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             })!!.also(ownedUris::add)
             val location = BackupLocation(output.toString())
+            val growthDay = java.time.LocalDate.of(2028, 2, 29)
+            val extra = GrowthSnapshot(
+                goals = listOf(LongTermGoal(1, "成长", "", growthDay, 100, 1, diaryId = entry.id, generation = generation.value)),
+                letters = listOf(FutureLetter(2, "明天", "不应明文入库", growthDay, 1, null)),
+                anniversaries = listOf(Anniversary(3, "旅行", growthDay, true, "再次出发", 1, lunar = true)),
+                focusHistory = listOf(FocusSession(4, "写作", null, 5, 1, 300, FocusStatus.COMPLETED, rewarded = true)),
+                watering = mapOf(1L to 1))
+            GrowthStorage.write(db, extra)
             val payload = snapshots.snapshot()
             val document = V2BackupDocument("device-test", "2026-10-19T04:30:00Z", payload)
             archive.capture { snapshots.snapshot() }.use { capture ->
@@ -132,11 +142,12 @@ class DiaryMediaArchiveDeviceTest {
                 mutations.clearBusinessData(session.generation)
             } }
             assertTrue(snapshots.snapshot().diary!!.entries.isEmpty())
+            assertEquals(GrowthSnapshot(), GrowthStorage.read(db))
             // Committed clear removes private copies; restore must read the actual archive.
             media.forEach { assertFalse(storage.file(it).exists()) }
             val preview = archive.preview(location, ZoneId.of("Asia/Shanghai"))
             try {
-                assertEquals(BackupSourceFormat.V4, preview.sourceFormat)
+                assertEquals(BackupSourceFormat.V5, preview.sourceFormat)
                 assertEquals(document, preview.document.copy(previewToken = null))
                 archive.validateDocument(preview.document)
                 maintenance.withSession { session -> maintenance.withMaintenance(session) {
@@ -144,6 +155,8 @@ class DiaryMediaArchiveDeviceTest {
                 } }
                 assertEquals(generation.value + 2, generations.current().value)
                 assertEquals(payload, snapshots.snapshot())
+                assertEquals(extra.relink(generations.current().value), GrowthStorage.read(db))
+                assertFalse(db.growthDao().read()!!.contains("不应明文入库"))
                 assertEquals(durableDraft, diary.readDraft(durableDraft.id))
                 assertEquals(entry, diary.readEntry(entry.id))
                 assertEquals(listOf(review), snapshots.snapshot().diary!!.reviews)

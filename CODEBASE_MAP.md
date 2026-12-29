@@ -33,13 +33,15 @@
 - `data/diary/RoomDiaryRepository.kt`：观察失效、事务内容快照、修订校验和维护准入。
 - `data/diary/FileDiaryStorage.kt`：不可变附件、gate、pin及安全回收。
 - `data/backup/V4ArchiveContainer.kt`、`V4BackupManifest.kt`、`V4ArchiveFiles.kt`：有界归档容器、严格清单与文件租约。
-- `data/backup/V4BackupRepository.kt`：跨旧业务表/日记的同事务快照及替换。
+- `data/backup/V4BackupRepository.kt`：跨旧业务表、日记、成长工具的同事务快照及替换，兼容 V4 并支持 V5。
+- `GrowthOwner.kt`、`domain/growth`、`ui/growth`、`data/growth` 分别管理数据世代与异步写入、成长模型、交互、序列化与书信加密。
+- `notification/GrowthAlarms.kt`、`platform/GrowthDates.kt` 负责成长提醒和农历日期。
 - `domain/backup/V2BackupMaintenanceWorkflow.kt`：保护备份、恢复/清空与世代推进；内部V2名称是共享载体，不表示生产导出格式降级。
 - `data/diary/ai/DiaryAiWorker.kt`、`LegacyCloudRetirement.kt`：仅旧版本退役兼容。
 
 ## 数据与平台
 
-- `data/local/LifeManagerDatabase.kt`、`LifeManagerDatabaseFactory.kt`：Room8、迁移注册、初始化。
+- `data/local/LifeManagerDatabase.kt`、`LifeManagerDatabaseFactory.kt`：Room9、迁移注册、初始化。
 - `data/local/migration/`：计划6、森林7、日记8迁移；旧迁移保留在数据库定义。
 - `domain/maintenance/MaintenanceCoordinator.kt`：准入/冻结/维护会话，禁止重复嵌套。
 - `ui/common/GenerationAccess.kt`：当前世代读取和安全UI发布。

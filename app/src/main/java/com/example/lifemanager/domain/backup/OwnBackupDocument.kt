@@ -7,6 +7,11 @@ internal fun ownV2Document(document: V2BackupDocument, limits: BackupLimits): V2
     return document.copy(payload = document.payload.copy(
         tables = document.payload.tables.mapValues { (_, rows) -> rows.map { BackupRow(it.fields.toMap()) } },
         settings = document.payload.settings.copy(defaultReminderDays = document.payload.settings.defaultReminderDays.toSet()),
+        growth = document.payload.growth?.let { data -> data.copy(
+            goals = data.goals.map { it.copy(stages = it.stages.toList()) },
+            letters = data.letters.toList(), anniversaries = data.anniversaries.toList(),
+            focusHistory = data.focusHistory.toList(), watering = data.watering.toMap()
+        ) },
         diary = document.payload.diary?.let { diary -> diary.copy(
             entries = diary.entries.map { it.copy(media = it.media.map { medium -> medium.copy() }) },
             drafts = diary.drafts.map { it.copy(media = it.media.map { medium -> medium.copy() }) },

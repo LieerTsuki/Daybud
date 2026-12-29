@@ -1,6 +1,8 @@
 package com.example.lifemanager.data.backup
 
 import androidx.room.withTransaction
+import com.example.lifemanager.data.growth.GrowthStorage
+import com.example.lifemanager.domain.growth.relink
 import com.example.lifemanager.data.diary.FileDiaryStorage
 import com.example.lifemanager.data.local.LifeManagerDatabase
 import com.example.lifemanager.domain.backup.*
@@ -15,7 +17,8 @@ import kotlinx.coroutines.withContext
 class V4BackupRepository(private val db:LifeManagerDatabase, private val legacy:V2BackupRepository,
     private val diary:DiaryRepository):V2BackupRepository {
     override suspend fun snapshot():V2BackupPayload = db.withTransaction {
-        legacy.snapshot().copy(diary=diary.backupSnapshotWithinExistingTransaction())
+        legacy.snapshot().copy(diary=diary.backupSnapshotWithinExistingTransaction(),
+            growth=GrowthStorage.read(db).relink(0))
     }
 }
 
@@ -24,15 +27,21 @@ class V4BackupMutationRepository(private val db:LifeManagerDatabase, private val
     private val diary:DiaryRepository, private val storage:FileDiaryStorage?=null):V2BackupMutationRepository {
     override suspend fun replace(expected:DataGeneration,payload:V2BackupPayload):DataGeneration = mutate {
         payload.diary?.let(com.example.lifemanager.domain.diary.DiaryBackupValidator::validate)
-        val next=legacy.replace(expected,payload.copy(diary=null))
+        val next=legacy.replace(expected,payload.copy(diary=null,growth=null))
         checkWriter()
         payload.diary?.let { diary.replaceWithinExistingTransaction(it) }
+        if (payload.growth != null) {
+            GrowthStorage.write(db, payload.growth.relink(next.value))
+        } else if (db.growthDao().read() != null) {
+            GrowthStorage.write(db, GrowthStorage.read(db).relink(null))
+        }
         next
     }
     override suspend fun clearBusinessData(expected:DataGeneration):DataGeneration = mutate {
         val next=legacy.clearBusinessData(expected)
         checkWriter()
         diary.clearWithinExistingTransaction()
+        db.growthDao().clear()
         next
     }
     private suspend fun <T> mutate(block:suspend ()->T):T {

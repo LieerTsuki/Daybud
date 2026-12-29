@@ -33,10 +33,12 @@ import com.example.lifemanager.data.local.entity.HabitWateringEntity
 import com.example.lifemanager.data.local.dao.HabitForestDao
 import com.example.lifemanager.data.local.migration.HabitForestMigration
 import com.example.lifemanager.data.local.migration.DiaryMigration
+import com.example.lifemanager.data.local.migration.GrowthMigration
 import com.example.lifemanager.data.diary.*
 
 @Database(
     entities = [
+        GrowthEntity::class,
         PlanEntity::class,
         TagEntity::class,
         PlanTagCrossRef::class,
@@ -60,11 +62,12 @@ import com.example.lifemanager.data.diary.*
         DiaryReviewEntity::class,
         DiaryReviewSourceEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class, PlanConverters::class)
 abstract class LifeManagerDatabase : RoomDatabase() {
+    abstract fun growthDao(): GrowthDao
     abstract fun planDao(): PlanDao
     abstract fun planReminderStateDao(): PlanReminderStateDao
     abstract fun tagDao(): TagDao
@@ -177,6 +180,6 @@ abstract class LifeManagerDatabase : RoomDatabase() {
             },
         )
 
-        val MIGRATIONS: Array<Migration> = LEGACY_MIGRATIONS + arrayOf(PlanMigration(), HabitForestMigration(), DiaryMigration())
+        val MIGRATIONS: Array<Migration> = LEGACY_MIGRATIONS + arrayOf(PlanMigration(), HabitForestMigration(), DiaryMigration(), GrowthMigration())
     }
 }

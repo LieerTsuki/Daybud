@@ -91,7 +91,7 @@ class V4ArchiveFiles internal constructor(private val streams:BackupStreamAccess
                 // Also release if cancellation discards this return value at a dispatcher bridge.
                 lease.completion=owner.invokeOnCompletion { cause -> if(cause!=null)release(token) }
                 leased=true
-                BackupImportResult(document.copy(previewToken=token),BackupSourceFormat.V4)
+                BackupImportResult(document.copy(previewToken=token),if (document.payload.growth != null) BackupSourceFormat.V5 else BackupSourceFormat.V4)
             }
         } finally {
             prepared.forEach { it.close() }

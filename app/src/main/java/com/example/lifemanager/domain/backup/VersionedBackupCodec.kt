@@ -2,7 +2,7 @@ package com.example.lifemanager.domain.backup
 
 import java.time.ZoneId
 
-enum class BackupSourceFormat { V1, V2, V3, V4 }
+enum class BackupSourceFormat { V1, V2, V3, V4, V5 }
 
 /** Provenance is a preview description, not authenticated identity or exported business data. */
 data class BackupImportResult(
@@ -12,6 +12,7 @@ data class BackupImportResult(
     val legacyTodoTimeZone: String? = null,
 ) {
     val rowCounts: Map<String, Int> get() = document.payload.tables.mapValues { it.value.size } +
+        (document.payload.growth?.let { mapOf("growth_tools" to (it.goals.size + it.letters.size + it.anniversaries.size + it.focusHistory.size + if (it.activeFocus != null) 1 else 0)) } ?: emptyMap()) +
         (document.payload.diary?.let { mapOf("diary_entries" to it.entries.size,
             "diary_drafts" to it.drafts.size, "diary_media" to it.media.size,
             "diary_reviews" to it.reviews.size) } ?: emptyMap())

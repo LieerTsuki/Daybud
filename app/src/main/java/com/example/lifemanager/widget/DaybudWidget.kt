@@ -1,5 +1,8 @@
 package com.example.lifemanager.widget
 
+import com.example.lifemanager.platform.daysFrom
+import com.example.lifemanager.domain.growth.dayLabel
+import com.example.lifemanager.data.growth.GrowthStorage
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -27,6 +30,7 @@ class TodayWidget : DaybudWidget()
 class MonthWidget : DaybudWidget()
 class HabitsWidget : DaybudWidget()
 class ForestWidget : DaybudWidget()
+class AnniversaryWidget : DaybudWidget()
 
 abstract class DaybudWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
@@ -52,7 +56,7 @@ class DaybudWidgetUpdates @Inject constructor(
     private val changes = Channel<Unit>(Channel.CONFLATED)
     private var observing = false
     private val observer = object : InvalidationTracker.Observer("plans", "plan_exceptions", "habits",
-        "habit_records", "habit_trees", "habit_waterings", "app_maintenance") {
+        "growth_tools", "habit_records", "habit_trees", "habit_waterings", "app_maintenance") {
         override fun onInvalidated(tables: Set<String>) { changes.trySend(Unit) }
     }
 
@@ -98,6 +102,12 @@ class DaybudWidgetUpdates @Inject constructor(
                                     WidgetKind.TODAY, WidgetKind.MONTH -> planWidget(kind, today, checkNotNull(snapshot))
                                     WidgetKind.HABITS -> habitWidget(local, habits.observeHabits().first(),
                                         habits.observeRecords(local, local).first())
+                                    WidgetKind.ANNIVERSARY -> {
+                                        val entries = GrowthStorage.read(database).anniversaries
+                                        val lines = entries.sortedWith(compareBy({ it.daysFrom(today) < 0 }, { kotlin.math.abs(it.daysFrom(today)) }))
+                                            .take(3).joinToString("\n") { "${it.title.take(18)} · ${it.daysFrom(today).dayLabel()}" }
+                                        WidgetCard(kind, "纪念日倒数", lines.ifEmpty { "去成长工具添加纪念日" }, today)
+                                    }
                                     WidgetKind.FOREST -> forestWidget(local, habits.observeForest().first())
                                 }
                                 if (maintenance.state.value == MaintenanceState.IDLE)

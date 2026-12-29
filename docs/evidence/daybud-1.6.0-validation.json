@@ -1,0 +1,353 @@
+{
+  "date": "2026-12-29",
+  "version": "1.6.0",
+  "code": 21,
+  "room": 9,
+  "format": 5,
+  "jvm": {
+    "tests": 1345,
+    "failures": 0,
+    "skipped": 0,
+    "errors": 0
+  },
+  "structure": 24,
+  "signingTool": 17,
+  "device": {
+    "com.example.lifemanager.ui.growth.GrowthToolsDeviceTest": 7,
+    "com.example.lifemanager.ui.growth.GrowthEntryDeviceTest": 1,
+    "com.example.lifemanager.data.diary.DiaryMediaArchiveDeviceTest": 1,
+    "com.example.lifemanager.widget.DaybudWidgetDeviceTest": 2,
+    "com.example.lifemanager.data.backup.BackupFilesDeviceTest": 2,
+    "com.example.lifemanager.data.backup.BackupMaintenanceDeviceTest": 3
+  },
+  "signature": {
+    "name": "rizhiya-1.6.0.apk",
+    "bytes": 13038256,
+    "sha256": "031a86b5d8ce86a2e44ab3f09b262619d625f1c7718b7c918e5f829ab925a20c",
+    "versionName": "1.6.0",
+    "versionCode": 21,
+    "debuggable": false,
+    "zipalign16KiB": true,
+    "legacyCertificateSha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+    "certificateSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+    "rotationMinSdk": 28,
+    "lineage": {
+      "status": "verified",
+      "mode": "lineage",
+      "evidence": {
+        "certificates": [
+          {
+            "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+            "installedData": true,
+            "sharedUid": true,
+            "permission": true,
+            "rollback": false,
+            "auth": true
+          },
+          {
+            "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "installedData": true,
+            "sharedUid": true,
+            "permission": true,
+            "rollback": false,
+            "auth": true
+          }
+        ]
+      }
+    },
+    "verification": {
+      "status": "verified",
+      "mode": "apk",
+      "evidence": {
+        "rotationMinSdk": 28,
+        "embeddedLineage": {
+          "certificates": [
+            {
+              "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+              "installedData": true,
+              "sharedUid": true,
+              "permission": true,
+              "rollback": false,
+              "auth": true
+            },
+            {
+              "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+              "installedData": true,
+              "sharedUid": true,
+              "permission": true,
+              "rollback": false,
+              "auth": true
+            }
+          ]
+        },
+        "platforms": [
+          {
+            "sdk": 26,
+            "verified": true,
+            "effectiveSignerSha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+            "v1": false,
+            "v2": true,
+            "v3": false,
+            "v31": false,
+            "warnings": [],
+            "lineage": null
+          },
+          {
+            "sdk": 27,
+            "verified": true,
+            "effectiveSignerSha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+            "v1": false,
+            "v2": true,
+            "v3": false,
+            "v31": false,
+            "warnings": [],
+            "lineage": null
+          },
+          {
+            "sdk": 28,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          },
+          {
+            "sdk": 32,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          },
+          {
+            "sdk": 33,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          },
+          {
+            "sdk": 35,
+            "verified": true,
+            "effectiveSignerSha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+            "v1": false,
+            "v2": false,
+            "v3": true,
+            "v31": false,
+            "warnings": [],
+            "lineage": {
+              "certificates": [
+                {
+                  "sha256": "55384b8e26f776f9389df25721a3cd955752a03bc7cdf8e94c0f249829dfa16c",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                },
+                {
+                  "sha256": "04d67f1f2d46129cd3ec33ce26eabf53b86e4149dc870dd13ab081a78a5cbb8a",
+                  "installedData": true,
+                  "sharedUid": true,
+                  "permission": true,
+                  "rollback": false,
+                  "auth": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "upgrade": {
+    "status": "passed",
+    "platform": "API35 x86_64 rooted isolated AVD",
+    "before": {
+      "versionName": "1.5.0",
+      "versionCode": 20,
+      "uid": 10148,
+      "apkSha256": "a600ae02fb70294197a6755efb3f9799c37c3fabc75a0a6bb03ba83c5572d227"
+    },
+    "after": {
+      "versionName": "1.6.0",
+      "versionCode": 21,
+      "uid": 10148,
+      "apkSha256": "031a86b5d8ce86a2e44ab3f09b262619d625f1c7718b7c918e5f829ab925a20c"
+    },
+    "schemaSha256": "a9c45ebe8f74bed27e3d6439bfbbb0875002b7893824623d9ae2f7d9a27d10d5",
+    "tables": 26,
+    "preservedTables": {
+      "android_metadata": {
+        "rows": 1,
+        "sha256": "b75020507f255a4045d7df8db986dd0206736f9357d605c63a69c44381f02787"
+      },
+      "app_maintenance": {
+        "rows": 1,
+        "sha256": "5cbac499fd8bfedb0e0d57b2cd1c51ca9cbb4f58f98ef4bc92b36242e5a92bf7"
+      },
+      "app_settings": {
+        "rows": 1,
+        "sha256": "9eadd1f200d40062ef6d4378c5b417ed3199513b73f7a17b0c8b3e96b877eac0"
+      },
+      "diary_draft_media": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "diary_drafts": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "diary_entries": {
+        "rows": 1,
+        "sha256": "00f1d55b28cec0a686fbf6d4c4af9c8eef95158cbaadbde62491bca63fc1cc15"
+      },
+      "diary_entry_media": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "diary_media": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "diary_review_sources": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "diary_reviews": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "habit_records": {
+        "rows": 1,
+        "sha256": "121f8b77b915178fcc4577e1e5bc64682aabb4a11099202cc7d1760eb4fd4b77"
+      },
+      "habit_trees": {
+        "rows": 1,
+        "sha256": "9c4856c008e29dc21cfa73d66e7c685bc65dc0e9b189398b8a3ef252773dcab2"
+      },
+      "habit_waterings": {
+        "rows": 1,
+        "sha256": "5cbac499fd8bfedb0e0d57b2cd1c51ca9cbb4f58f98ef4bc92b36242e5a92bf7"
+      },
+      "habits": {
+        "rows": 1,
+        "sha256": "b50eb326f6933e1f1e99ca32aa9057125435a69d11adb29544c436cf69349373"
+      },
+      "plan_exceptions": {
+        "rows": 1,
+        "sha256": "7d03d90a9a4339d0914766e6708d3c22ce8b47e66f5832704ba8c495978d3cc6"
+      },
+      "plan_legacy_refs": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "plan_reminder_state": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "plan_tag_cross_ref": {
+        "rows": 1,
+        "sha256": "5cbac499fd8bfedb0e0d57b2cd1c51ca9cbb4f58f98ef4bc92b36242e5a92bf7"
+      },
+      "plans": {
+        "rows": 3,
+        "sha256": "8ab882f466672e089256e238ca1e87f68637bb95e9a01263c91b7184cdd9da94"
+      },
+      "sqlite_sequence": {
+        "rows": 8,
+        "sha256": "9dc6dc7ed502297912c230dd809dac867401139a69f0de8f860e7d721aaa9a52"
+      },
+      "subscription_payments": {
+        "rows": 1,
+        "sha256": "428e5435bfc1d67f142415949231a15884088008004af959cf9ebbce5134627d"
+      },
+      "subscription_reminders": {
+        "rows": 2,
+        "sha256": "f12d380bca6ea12c0d1a6bf3df14c440eecbb6c2a328ac9cc60536a9b72f4b4a"
+      },
+      "subscriptions": {
+        "rows": 1,
+        "sha256": "97c1d51343540bd38779d48e57fd0dc3e14c2bb65f524c749b0277cbdd0be91e"
+      },
+      "tags": {
+        "rows": 1,
+        "sha256": "f15b4c98445fba42753f41062b32b7c6a76a3ff805525b1a05c2907a0a59fe4e"
+      }
+    },
+    "room": [
+      8,
+      9
+    ],
+    "added": [
+      "growth_tools"
+    ]
+  }
+}

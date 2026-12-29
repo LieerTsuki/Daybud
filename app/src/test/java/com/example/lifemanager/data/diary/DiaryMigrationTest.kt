@@ -54,7 +54,7 @@ class DiaryMigrationTest {
         val db=LifeManagerDatabaseFactory.open(context,name)
         try {
             val sql=db.openHelper.writableDatabase
-            assertEquals(8,sql.version)
+            assertEquals(9, sql.version)
             assertEquals(15,before.size)
             names.forEach { table -> sql.query("SELECT * FROM `$table` ORDER BY rowid").use { assertEquals(before.getValue(table),rawRows(it),"Raw values changed in $table") } }
             sql.query("SELECT * FROM sqlite_sequence ORDER BY name").use { assertEquals(sequences,rawRows(it)) }
@@ -88,7 +88,7 @@ class DiaryMigrationTest {
         val db=LifeManagerDatabaseFactory.open(context,name)
         try {
             val sql=db.openHelper.writableDatabase
-            assertEquals(8,sql.version)
+            assertEquals(9, sql.version)
             sql.query("SELECT name,color,createdAt FROM tags WHERE id=11").use { assertTrue(it.moveToFirst()); assertEquals("  原始标签  ",it.getString(0)); assertEquals(123L,it.getLong(1)); assertEquals(42L,it.getLong(2)) }
             sql.query("SELECT seq FROM sqlite_sequence WHERE name='tags'").use { assertTrue(it.moveToFirst()); assertEquals(999L,it.getLong(0)) }
             sql.query("SELECT generation FROM app_maintenance").use { it.moveToFirst(); assertEquals(37L,it.getLong(0)) }

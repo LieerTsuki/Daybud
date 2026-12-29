@@ -4,7 +4,7 @@
 
 ## 技术与职责
 
-单Activity Android应用，Kotlin、Compose/Material3、StateFlow、Hilt、Room8、WorkManager；minSdk26、compile/targetSdk35、Java/Kotlin目标17。Gradle9.4.1 Wrapper固定构建工具版本，当前验证运行时为JDK25。应用无AI运行入口及INTERNET权限。
+单Activity Android应用，Kotlin、Compose/Material3、StateFlow、Hilt、Room9、WorkManager；minSdk26、compile/targetSdk35、Java/Kotlin目标17。Gradle9.4.1 Wrapper固定构建工具版本，当前验证运行时为JDK25。应用无AI运行入口及INTERNET权限。
 
 当前只有一个Gradle模块`:app`，以下是包边界，尚未拆成独立编译模块：
 
@@ -47,7 +47,7 @@ MainActivity通过Activity ViewModelStore持有真实页面所有者，旋转与
 
 ## 数据库、维护和媒体锁序
 
-所有模块共享LifeManagerDatabase；当前Room版本8，保留1→8显式非破坏迁移。完整快照必须在同一Room事务中读取全部模块，不通过多个独立数据库分裂这一契约。
+所有模块共享LifeManagerDatabase；当前Room版本9，保留1→9显式非破坏迁移。完整快照必须在同一Room事务中读取全部模块，不通过多个独立数据库分裂这一契约。
 
 锁序：普通全局准入或维护会话 → FileDiaryStorage gate → Room事务。MaintenanceCoordinator只在短gate中管理准入与冻结，不能持gate执行数据库或慢文件I/O；维护先阻止新准入，再等待已准入工作完成。调用方不得重复嵌套全局准入。
 
@@ -55,7 +55,7 @@ MainActivity通过Activity ViewModelStore持有真实页面所有者，旋转与
 
 ## 备份与系统迁移
 
-应用内备份保持V4流式ZIP/Room8契约，含正式记录、草稿、附件、设置与历史兼容数据；V1–V3冻结校验后转换，缺少日记的旧备份恢复时保留当前日记。恢复采用保护备份和独立确认，完整替换，不合并。
+应用内备份采用 V5 流式 ZIP 与 Room 9，含正式记录、草稿、附件、成长工具、设置与历史兼容数据。V1–V4 按各自契约校验。旧档保留缺失的日记或成长工具，解除跨数据世代的成长关联。未来书信正文入库前使用 Android Keystore 加密，便携归档包含明文。恢复采用保护备份和独立确认，完整替换，不合并。
 
 未发布分支关闭Android系统云备份，并配置旧版fullBackupContent及新版cloud-backup/device-transfer的持久数据排除规则。手机迁移使用应用内完整归档；规则不能承诺约束所有厂商专有迁移工具，也不删除已存在的系统备份。公开1.4.0安装包的行为不因源码变化而改变。
 

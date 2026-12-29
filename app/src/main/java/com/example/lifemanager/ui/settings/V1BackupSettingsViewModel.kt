@@ -147,7 +147,7 @@ class V1BackupSettingsViewModel(
         val output = chooseOutput(operation) ?: return unchanged(operation)
         publish(operation, BackupStep.WRITING_BACKUP)
         files.export(output, BuildConfig.VERSION_NAME, Instant.now(clock).toString(), operation.generation)
-        finish(operation, V1BackupOutcome.EXPORTED, "完整 V4 备份已导出并重读验证，包含日记和媒体。文件未加密，请保存到可信位置。")
+        finish(operation, V1BackupOutcome.EXPORTED, "完整 V5 备份已导出并重读验证，包含日记、媒体和成长工具。文件未加密，请保存到可信位置。")
     }
     private suspend fun restore(operation: Operation) {
         // Capture once per operation: device zone changes must not re-interpret a confirmed source.

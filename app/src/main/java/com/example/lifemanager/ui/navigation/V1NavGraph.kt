@@ -28,6 +28,11 @@ import com.example.lifemanager.ui.habit.HabitViewModel
 import com.example.lifemanager.ui.habit.HabitScreen
 import com.example.lifemanager.ui.subscription.SubscriptionViewModel
 import com.example.lifemanager.ui.subscription.SubscriptionScreen
+import com.example.lifemanager.ui.growth.GrowthViewModel
+import com.example.lifemanager.ui.growth.GrowthToolsCard
+import com.example.lifemanager.ui.growth.FocusDialog
+import com.example.lifemanager.ui.growth.GrowthLinks
+import com.example.lifemanager.ui.growth.GrowthTicker
 import com.example.lifemanager.ui.theme.LifeManagerTheme
 import com.example.lifemanager.domain.model.DateFormat
 import kotlinx.coroutines.launch
@@ -37,7 +42,7 @@ import kotlinx.coroutines.launch
 fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:PlanEditorViewModel,
     calendar:PlanCalendarViewModel,settings:V1SettingsViewModel,
     habits:HabitViewModel,subscriptions:SubscriptionViewModel,backup:V1BackupSettingsViewModel,
-    diary:DiaryViewModel?=null) {
+    diary:DiaryViewModel?=null,growth:GrowthViewModel?=null, growthSaving:Boolean=false, growthFailure:Boolean=false) {
     val state=navigation.uiState.collectAsStateWithLifecycle().value
     val edit=editor.uiState.collectAsStateWithLifecycle().value
     val prefs=settings.uiState.collectAsStateWithLifecycle().value
@@ -47,6 +52,24 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
     val board=list.uiState.collectAsStateWithLifecycle().value
     LaunchedEffect(state.destination, board.today) { habits.refreshTime() }
     val diaryState=diary?.uiState?.collectAsStateWithLifecycle()?.value
+    growth?.let { GrowthTicker(it) }
+    var focusPlan by rememberSaveable(state.generation) { mutableStateOf<Long?>(null) }
+    val links = remember(board.rows, board.today, habitState, diaryState?.entries, diaryState?.stamp?.generation,
+        diaryState?.loading, diaryState?.readFailed, state.generation) {
+        val token = state.generation ?: return@remember null
+        val cards = habitState.takeIf { it.generation == token && it.isAvailable && !it.isMaintaining &&
+            !it.isLoading && it.localTime.toLocalDate() == board.today }?.cards.orEmpty()
+        val entries = diaryState?.takeIf { it.stamp.generation == token && !it.loading && !it.readFailed }?.entries.orEmpty()
+        GrowthLinks(token.value, board.rows.associate { it.plan.id to it.plan.title },
+            cards.associate { it.habit.id to it.habit.name },
+            entries.associate { it.id to "${it.date} · ${it.title.ifBlank { "无标题" }}" },
+            cards.filter { !it.completedToday && it.canToggleToday && !habitState.isWorking }.map { it.habit.id }.toSet()) { id ->
+            val live = habits.uiState.value
+            if (live.generation == token && live.localTime.toLocalDate() == board.today &&
+                live.cards.any { it.habit.id == id && !it.completedToday && it.canToggleToday })
+                habits.toggleToday(id, token)
+        }
+    }
     val planNavigationEditor=remember(editor) { PlanNavigationEditorAdapter(editor) }
     val subscriptionNavigationEditor=remember(subscriptions) { SubscriptionNavigationEditorAdapter(subscriptions) }
     val stamp=edit.stamp // Immutable rendering stamp for every captured tab callback.
@@ -54,7 +77,9 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
     val pages=rememberSaveableStateHolder()
     val enabled=state.generation!=null && !state.isMaintaining && !prefs.isSaving && !prefs.isMaintaining && !edit.isBusy && !operation.busy &&
         !sub.blocksNavigation && diaryState?.busy!=true
-    fun liveNavigationAllowed()=diary?.uiState?.value?.busy!=true && !settings.uiState.value.isSaving && !settings.uiState.value.isMaintaining &&
+    val growthReady = enabled && growth != null && links != null && board.generation == state.generation &&
+        board.isAvailable && !board.isMaintaining && !board.isLoading
+    fun liveNavigationAllowed()=!growthSaving && diary?.uiState?.value?.busy!=true && !settings.uiState.value.isSaving && !settings.uiState.value.isMaintaining &&
         !editor.uiState.value.isBusy && !editor.uiState.value.isMaintaining && !backup.uiState.value.busy &&
         !subscriptionNavigationEditor.snapshot.blocksNavigation
     LaunchedEffect(prefs.settings?.planReminders,state.destination) {
@@ -72,7 +97,9 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
         if(liveNavigationAllowed())navigation.requestDestination(V1Destination.PLAN,stamp)
     }
     LifeManagerTheme(themeMode=prefs.settings?.theme) {
-        CompositionLocalProvider(LocalDateFormat provides DateFormat.YMD) {
+        CompositionLocalProvider(LocalDateFormat provides DateFormat.YMD, com.example.lifemanager.ui.growth.LocalGrowth provides growth) {
+            if (focusPlan != null && growthReady && state.destination == V1Destination.PLAN)
+                FocusDialog(growth, links, focusPlan) { focusPlan = null }
             Scaffold(bottomBar={ Surface(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(8.dp),
                 shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),shadowElevation=3.dp) {
                 NavigationBar(windowInsets=WindowInsets(0,0,0,0)) {
@@ -87,6 +114,7 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
                 }
             } }) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                    if (growthFailure) Text("成长记录读写失败，请重新打开应用核对数据。",color=MaterialTheme.colorScheme.error)
                     state.message?.let { Text(it,Modifier.padding(12.dp)) }
                     state.error?.let {
                         Text(it,Modifier.padding(12.dp),color=MaterialTheme.colorScheme.error)
@@ -99,11 +127,16 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
                     }
                     Box(Modifier.weight(1f)) { pages.SaveableStateProvider(state.destination.name) {
                         when(state.destination) {
-                            V1Destination.PLAN->PlanWorkspace(list,editor,calendar) {
+                            V1Destination.PLAN->PlanWorkspace(list,editor,calendar,
+                                onFocus = if (growthReady) { id -> focusPlan = id } else null) {
                                 val generation = state.generation
                                 if (generation != null && generation == board.generation && !state.isMaintaining) {
                                     TodaySummary(board.today, generation, habitState, habits, list, board, sub, diaryState, enabled) {
                                         if (liveNavigationAllowed()) navigation.requestDestination(it, stamp)
+                                    }
+                                    if (growth != null && links != null) {
+                                        Spacer(Modifier.height(12.dp))
+                                        GrowthToolsCard(growth, links, growthReady)
                                     }
                                 }
                             }
@@ -119,7 +152,7 @@ fun V1NavGraph(navigation:PlanNavigationViewModel,list:PlanViewModel,editor:Plan
                             V1Destination.SUBSCRIPTION->SubscriptionScreen(subscriptions)
                             V1Destination.SETTINGS->V1SettingsScreen(settings,backup,
                                 onBack={ if(liveNavigationAllowed())navigation.requestDestination(V1Destination.PLAN,stamp) },
-                                canStartBackup={ diary?.uiState?.value?.let { !it.busy && it.saveStatus==DiarySaveStatus.SAVED }!=false && !editor.uiState.value.isBusy && !editor.uiState.value.isMaintaining &&
+                                canStartBackup={ !growthSaving && !growthFailure && diary?.uiState?.value?.let { !it.busy && it.saveStatus==DiarySaveStatus.SAVED }!=false && !editor.uiState.value.isBusy && !editor.uiState.value.isMaintaining &&
                                     subscriptions.uiState.value.let { !it.isBusy && !it.isMaintaining && !it.isExporting && !it.isExportPending && !it.editor.isOpen && !it.paymentEditor.isOpen } &&
                                     navigation.uiState.value.let { it.destination==V1Destination.SETTINGS && it.pending==null && it.confirmation==null } })
                         }

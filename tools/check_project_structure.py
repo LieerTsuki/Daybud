@@ -83,18 +83,18 @@ def check_backup_policy(root):
 def check_database(root):
     errors = []
     database = read(root, SOURCE / "data/local/LifeManagerDatabase.kt")
-    if not re.search(r"\bversion\s*=\s*8\b", database) or not re.search(r"\bexportSchema\s*=\s*true\b", database):
-        errors.append("Room must remain schema version 8 with exported schemas")
+    if not re.search(r"\bversion\s*=\s*9\b", database) or not re.search(r"\bexportSchema\s*=\s*true\b", database):
+        errors.append("Room must remain schema version 9 with exported schemas")
     migrations = database
-    for name in ("PlanMigration", "HabitForestMigration", "DiaryMigration"):
+    for name in ("PlanMigration", "HabitForestMigration", "DiaryMigration", "GrowthMigration"):
         migrations += read(root, SOURCE / f"data/local/migration/{name}.kt")
     edges = {(int(a), int(b)) for a, b in re.findall(r"Migration\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)", migrations)}
-    for start in range(1, 8):
+    for start in range(1, 9):
         if (start, start + 1) not in edges:
             errors.append(f"Missing explicit migration {start} -> {start + 1}")
-    if not re.search(r"val\s+MIGRATIONS\s*:[^=]+?=\s*LEGACY_MIGRATIONS\s*\+\s*arrayOf\(\s*PlanMigration\(\),\s*HabitForestMigration\(\),\s*DiaryMigration\(\)\s*\)", database, re.S):
+    if not re.search(r"val\s+MIGRATIONS\s*:[^=]+?=\s*LEGACY_MIGRATIONS\s*\+\s*arrayOf\(\s*PlanMigration\(\),\s*HabitForestMigration\(\),\s*DiaryMigration\(\),\s*GrowthMigration\(\)\s*\)", database, re.S):
         # Also allow Kotlin's inferred type in fixtures/future equivalent declarations.
-        if not re.search(r"val\s+MIGRATIONS\s*=\s*LEGACY_MIGRATIONS\s*\+\s*arrayOf\(\s*PlanMigration\(\),\s*HabitForestMigration\(\),\s*DiaryMigration\(\)\s*\)", database, re.S):
+        if not re.search(r"val\s+MIGRATIONS\s*=\s*LEGACY_MIGRATIONS\s*\+\s*arrayOf\(\s*PlanMigration\(\),\s*HabitForestMigration\(\),\s*DiaryMigration\(\),\s*GrowthMigration\(\)\s*\)", database, re.S):
             errors.append("Database must register legacy and current migration arrays")
     factory = read(root, SOURCE / "data/local/LifeManagerDatabaseFactory.kt")
     if not re.search(r"\.addMigrations\s*\(\s*\*LifeManagerDatabase\.MIGRATIONS\s*\)", factory):
@@ -103,7 +103,7 @@ def check_database(root):
         if "fallbackToDestructiveMigration" in path.read_text(encoding="utf-8-sig"):
             errors.append(f"Forbidden destructive migration fallback: {path.relative_to(root)}")
     # Version 1 predates exported JSON; the explicit 1->2 migration is checked above.
-    for version in range(2, 9):
+    for version in range(2, 10):
         schema = root / SCHEMAS / f"{version}.json"
         if not schema.is_file() or json.loads(schema.read_text(encoding="utf-8"))["database"]["version"] != version:
             errors.append(f"Missing or mismatched exported schema {version}")
@@ -178,4 +178,4 @@ if __name__ == "__main__":
     if violations:
         print("\n".join(violations), file=sys.stderr)
         sys.exit(1)
-    print("Current project structure passed: dependencies, system backup exclusions, Room8 migrations, AI retirement and verified Gradle Wrapper (static checks only).")
+    print("Current project structure passed: dependencies, system backup exclusions, Room9 migrations, AI retirement and verified Gradle Wrapper (static checks only).")

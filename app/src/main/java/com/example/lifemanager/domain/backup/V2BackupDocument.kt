@@ -9,7 +9,8 @@ data class V2BackupSettings(val theme: ThemeMode = ThemeMode.SYSTEM, val dateFor
     val defaultReminderDays: Set<Int> = emptySet())
 /** Shared raw carrier; external formats are selected only by their explicit schema/codec. */
 data class V2BackupPayload(val tables: Map<String, List<BackupRow>>, val settings: V2BackupSettings,
-    val diary: com.example.lifemanager.domain.diary.DiaryBackupSnapshot? = null)
+    val diary: com.example.lifemanager.domain.diary.DiaryBackupSnapshot? = null,
+    val growth: com.example.lifemanager.domain.growth.GrowthSnapshot? = null)
 data class V2BackupDocument(val appVersion: String, val exportedAt: String, val payload: V2BackupPayload,
     /** Local preview lease, never serialized to a backup. */
     val previewToken: String? = null)

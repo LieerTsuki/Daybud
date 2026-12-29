@@ -17,6 +17,7 @@ import com.example.lifemanager.ui.habit.HabitViewModel
 import com.example.lifemanager.ui.subscription.SubscriptionViewModel
 import com.example.lifemanager.ui.settings.V1SettingsViewModel
 import com.example.lifemanager.ui.settings.V1BackupSettingsViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.lifemanager.notification.ReminderGeneration
 import com.example.lifemanager.notification.PlanNotificationHelper
 import com.example.lifemanager.notification.PlanReminderIntents
@@ -36,13 +37,19 @@ class MainActivity : ComponentActivity() {
     private val backup: V1BackupSettingsViewModel by viewModels { v1Factory }
     private val habits: HabitViewModel by viewModels()
     private val subscriptions: SubscriptionViewModel by viewModels()
+    private val growth: GrowthOwner by viewModels()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveNotificationIntent(intent)
         val appearance = DeviceAppearance(this)
         setContent {
             CompositionLocalProvider(LocalAppearance provides appearance) {
-                V1NavGraph(navigation, plans, editor, calendar, settings, habits, subscriptions, backup, diary)
+                val generation = navigation.uiState.collectAsStateWithLifecycle().value.generation?.value
+                val bound = growth.current.collectAsStateWithLifecycle().value
+                val model = bound?.takeIf { it.first == generation }?.second
+                V1NavGraph(navigation, plans, editor, calendar, settings, habits, subscriptions, backup, diary, model,
+                    growth.pending.collectAsStateWithLifecycle().value > 0 ||
+                        (model == null && growth.importRequired), growth.failure.collectAsStateWithLifecycle().value)
             }
         }
     }

@@ -2,6 +2,7 @@ package com.example.lifemanager.data.backup
 
 import com.example.lifemanager.domain.backup.*
 import com.example.lifemanager.domain.diary.*
+import com.example.lifemanager.data.growth.GrowthJson
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
@@ -19,11 +20,15 @@ class V4BackupManifest(
     fun encode(document: V2BackupDocument): ByteArray = checked {
         val diary = document.payload.diary ?: throw BackupValidationException("完整备份缺少日记数据")
         validate(document,diary)
-        val legacyBytes = legacy.encode(document.copy(payload=document.payload.copy(diary=null),previewToken=null))
+        val legacyBytes = legacy.encode(document.copy(payload=document.payload.copy(diary=null,growth=null),previewToken=null))
         val old = StrictBackupJson(utf8(legacyBytes),limits,BackupJsonContract.V3).parse()
-        val payload = buildJsonObject { put("legacy",old); put("diary",diaryJson(diary)) }
+        val growth = document.payload.growth
+        val payload = buildJsonObject {
+            put("legacy",old); put("diary",diaryJson(diary))
+            growth?.let { put("growth", Json.parseToJsonElement(GrowthJson.encode(it))) }
+        }
         val root = buildJsonObject {
-            put("format","life-manager-backup"); put("formatVersion",4); put("schemaVersion",8)
+            put("format","life-manager-backup"); put("formatVersion",if (growth == null) 4 else 5); put("schemaVersion",if (growth == null) 8 else 9)
             put("appVersion",document.appVersion); put("exportedAt",document.exportedAt)
             put("payload",payload); put("payloadSha256",CanonicalBackupJson.sha256(payload))
         }
@@ -32,8 +37,10 @@ class V4BackupManifest(
 
     fun decode(bytes: ByteArray): V2BackupDocument = checked {
         val root = StrictBackupJson(utf8(bytes),limits,BackupJsonContract.V4).parse().objectWithKeys(setOf("format","formatVersion","schemaVersion","appVersion","exportedAt","payload","payloadSha256"))
-        checkBackup(root.getValue("format").textValue() == "life-manager-backup" && root.getValue("formatVersion").integerValue() == 4L && root.getValue("schemaVersion").integerValue() == 8L,"不支持的完整备份格式")
-        val payload = root.getValue("payload").objectWithKeys(setOf("legacy","diary"))
+        val version = root.getValue("formatVersion").integerValue()
+        val modern = version == 5L
+        checkBackup(root.getValue("format").textValue() == "life-manager-backup" && (modern || version == 4L) && root.getValue("schemaVersion").integerValue() == (if (modern) 9L else 8L),"不支持的完整备份格式")
+        val payload = root.getValue("payload").objectWithKeys(if (modern) setOf("legacy","diary","growth") else setOf("legacy","diary"))
         val hash = root.getValue("payloadSha256").textValue()
         checkBackup(hash.matches(Regex("[0-9a-f]{64}")) && MessageDigest.isEqual(hash.toByteArray(Charsets.US_ASCII),CanonicalBackupJson.sha256(payload).toByteArray(Charsets.US_ASCII)),"备份清单校验不通过")
         val oldJson = payload.getValue("legacy")
@@ -42,7 +49,14 @@ class V4BackupManifest(
         val old = legacy.decode(CanonicalBackupJson.encode(oldJson,CanonicalBackupJson.byteCount(oldJson,limits.maxBytes)),ZoneId.systemDefault()).document
         checkBackup(old.appVersion == root.getValue("appVersion").textValue() && old.exportedAt == root.getValue("exportedAt").textValue(),"清单与历史数据元信息不一致")
         val diary = readDiary(payload.getValue("diary"))
-        old.copy(payload=old.payload.copy(diary=diary),previewToken=null).also { validate(it,diary) }
+        val growth = payload["growth"]?.let { json ->
+            try {
+                val result = GrowthJson.decode(json.toString())
+                checkBackup(Json.parseToJsonElement(GrowthJson.encode(result)) == json, "成长记录字段不合法")
+                result
+            } catch (e: Exception) { throw BackupValidationException("成长记录校验失败", e) }
+        }
+        old.copy(payload=old.payload.copy(diary=diary,growth=growth),previewToken=null).also { validate(it,diary) }
     }
 
     private fun validate(document: V2BackupDocument, diary: DiaryBackupSnapshot) {
@@ -50,6 +64,10 @@ class V4BackupManifest(
         var rows = document.payload.tables.values.sumOf { it.size.toLong() }
         rows += diary.entries.size + diary.drafts.size.toLong() + diary.media.size + diary.reviews.size
         rows += diary.entries.sumOf { it.media.size.toLong() } + diary.drafts.sumOf { it.media.size.toLong() } + diary.reviews.sumOf { it.sources.size.toLong() }
+        document.payload.growth?.let {
+            rows += it.letters.size + it.goals.size + it.anniversaries.size + it.focusHistory.size +
+                it.goals.sumOf { goal -> goal.stages.size.toLong() } + it.watering.size
+        }
         checkBackup(rows <= limits.maxRows,"完整备份超过行数限制")
     }
 

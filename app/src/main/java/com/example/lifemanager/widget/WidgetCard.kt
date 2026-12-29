@@ -10,7 +10,7 @@ import java.time.ZoneId
 
 internal enum class WidgetKind(val provider: Class<out DaybudWidget>) {
     TODAY(TodayWidget::class.java), MONTH(MonthWidget::class.java),
-    HABITS(HabitsWidget::class.java), FOREST(ForestWidget::class.java)
+    HABITS(HabitsWidget::class.java), FOREST(ForestWidget::class.java), ANNIVERSARY(AnniversaryWidget::class.java)
 }
 
 internal data class WidgetCard(val kind: WidgetKind, val title: String, val body: String, val day: LocalDate,

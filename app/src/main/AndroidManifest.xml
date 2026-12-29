@@ -24,6 +24,13 @@
         <receiver android:name=".notification.ScheduleReminderReceiver" android:exported="false" />
         <receiver android:name=".notification.PlanReminderReceiver" android:exported="false" />
         <receiver android:name=".notification.SubscriptionReminderReceiver" android:exported="false" />
+        <receiver android:name=".notification.GrowthReceiver" android:exported="false" />
+        <receiver android:name=".widget.AnniversaryWidget" android:exported="false" android:label="纪念日倒数">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
+        </receiver>
         <receiver android:name=".notification.BootReceiver" android:enabled="true" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
